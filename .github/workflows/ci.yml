@@ -1,0 +1,41 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: JS syntax, duplicate ids, local links
+        run: |
+          python3 - << 'PY'
+          import re, sys, os, subprocess, collections
+          html = open('index.html', encoding='utf-8').read()
+          fail = 0
+          # inline script syntax
+          for i, js in enumerate(re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', html, re.S)):
+              if not js.strip():
+                  continue
+              open('/tmp/inline.js', 'w', encoding='utf-8').write(js)
+              r = subprocess.run(['node', '--check', '/tmp/inline.js'], capture_output=True, text=True)
+              if r.returncode:
+                  print(f'inline script #{i} syntax error:\n{r.stderr}'); fail = 1
+          # duplicate ids (static HTML only)
+          ids = re.findall(r'\bid="([^"$]+)"', html)
+          dup = [k for k, v in collections.Counter(ids).items() if v > 1]
+          if dup:
+              print('duplicate ids:', dup); fail = 1
+          # local links exist
+          for href in re.findall(r'(?:href|src)="([^"#]+)"', html):
+              if re.match(r'^(https?:|data:|mailto:|//)', href):
+                  continue
+              path = href.split('?')[0].split('#')[0]
+              if path and not os.path.exists(path):
+                  print('missing local file:', href); fail = 1
+          sys.exit(fail)
+          PY
