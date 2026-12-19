@@ -2,6 +2,18 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8" />
+<script>
+/* LINE 內建瀏覽器：自動改用外部瀏覽器開啟（LINE 官方 openExternalBrowser 參數） */
+(function(){
+  try{
+    var ua=navigator.userAgent||"";
+    if(/\bLine\//i.test(ua)&&location.search.indexOf("openExternalBrowser=1")<0){
+      var sep=location.search?"&":"?";
+      location.replace(location.href.split("#")[0]+sep+"openExternalBrowser=1"+location.hash);
+    }
+  }catch(e){}
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" id="faviconLink" type="image/svg+xml" href="icon.svg" />
@@ -9,11 +21,11 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" content="#1b1035" />
 <title>真心話大冒險連線版｜朋友聚會派對遊戲</title>
-<meta name="description" content="和朋友連線一起玩的真心話大冒險，不用安裝 App、不用註冊，主持人開房間，朋友輸入 6 碼房間碼就能加入。主題會自動配合最近的節日。" />
+<meta name="description" content="朋友聚會派對遊戲集合：真心話大冒險、終極密碼、誰是臥底、二選一默契考驗、你說我猜、國王遊戲。不用安裝、不用註冊，輸入 6 碼房間碼就能加入，主題自動配合最近的節日。" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="真心話大冒險連線版｜朋友聚會派對遊戲" />
-<meta property="og:description" content="不用安裝、不用註冊，開房間輸入 6 碼就能和朋友連線玩真心話大冒險，主題自動配合最近的節日。" />
-<meta property="og:url" content="https://wiks3317-collab.github.io/game/" />
+<meta property="og:description" content="真心話大冒險、終極密碼、誰是臥底等六種派對遊戲，開房間輸入 6 碼就能和朋友連線玩。" />
+<meta property="og:url" content="https://wiks3317-collab.github.io/game/?openExternalBrowser=1" />
 <meta name="twitter:card" content="summary" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -215,7 +227,7 @@
   <header>
     <div class="kicker" id="kicker">朋友聚會 · 多人連線喝酒版</div>
     <h1><span class="r">真心話</span> <span class="g">大冒險</span></h1>
-    <p class="sub">主持人開房間，朋友用<b>自己的手機</b>輸入房間碼加入。轉盤抽人、七種決勝小遊戲、題目分<b>普通／保護／限制</b>三級，上一輪輸家還能親自出題——不敢就喝。</p>
+    <p class="sub">主持人開房間，朋友用<b>自己的手機</b>輸入房間碼加入。真心話大冒險、終極密碼、誰是臥底，三種派對遊戲一間房間玩到底。題目分<b>普通／保護／限制</b>三級，尺度由上一輪輸家出題時決定——不敢就喝。</p>
   </header>
 
   <!-- 入口 -->
@@ -257,8 +269,8 @@
       <div class="steps">
         <div><b class="n">1</b><span>主持人按「開房間」，把房間碼唸給大家（或截圖傳群組）。</span></div>
         <div><b class="n">2</b><span>朋友在自己手機打開這個頁面，取一個不重複的名字、放大頭貼，輸入房間碼加入。</span></div>
-        <div><b class="n">3</b><span>主持人選轉幾個人（可自定義）、選決勝方式（猜拳、骰子、撲克牌、反應速度、實體挑戰、分隊連點…），轉盤抽人決勝。</span></div>
-        <div><b class="n">4</b><span>輸家選真心話／大冒險和等級（普通／保護／限制），上一輪輸家從題庫挑題給他，不敢就罰酒 🍺</span></div>
+        <div><b class="n">3</b><span>主持人選遊戲：真心話大冒險（轉盤抽人＋七種決勝小遊戲）、終極密碼（輪流猜數字，猜中爆炸的人喝）、誰是臥底（描述詞語、投票抓臥底）。</span></div>
+        <div><b class="n">4</b><span>真心話大冒險輸家只選真心話／大冒險，題目尺度（普通／保護／限制）由上一輪輸家出題時決定，不敢就罰酒 🍺</span></div>
       </div>
       <div class="err" id="entryErr"></div>
     </div>
@@ -269,6 +281,7 @@
     <div class="roombar">
       <div class="roomcode" id="roomCodeBox">房間碼 <b id="roomCodeText">------</b></div>
       <button class="btn-ghost" id="copyCodeBtn">複製房間碼</button>
+      <button class="btn-ghost" id="shareBtn">📤 分享邀請連結</button>
       <button class="btn-ghost" id="leaveBtn">離開</button>
     </div>
     <div class="status" id="statusLine"></div>
@@ -611,6 +624,46 @@ var MODES = {
   team:{label:"分隊連點協力",emoji:"🔴🔵",diff:"團隊",desc:"分紅藍兩隊，10 秒連點累積，總數少的全隊輸"}
 };
 var MODE_ORDER = ["rps","color","dice","poker","reaction","physical","team"];
+var GAME_TYPES = {
+  td:{label:"真心話大冒險",emoji:"🎭",desc:"轉盤抽人決勝，輸家抽題"},
+  password:{label:"終極密碼",emoji:"🔢",desc:"輪流猜 1~100，猜中爆炸的人喝"},
+  undercover:{label:"誰是臥底",emoji:"🕵️",desc:"描述詞語、投票抓出臥底"},
+  either:{label:"二選一默契考驗",emoji:"🤔",desc:"同時選邊，少數派喝"},
+  describe:{label:"你說我猜",emoji:"🗣️",desc:"一人描述、大家搶答猜詞"},
+  king:{label:"國王遊戲",emoji:"👑",desc:"國王下令，號碼中獎的人喝"}
+};
+var EITHER_QS = [
+  ["早起","熬夜"],["貓派","狗派"],["山","海"],["甜的","鹹的"],
+  ["電影","追劇"],["宅在家","出門玩"],["咖啡","奶茶"],["火鍋","燒烤"],
+  ["夏天","冬天"],["晴天","雨天"],["唱歌","跳舞"],["跑步","游泳"],
+  ["存錢","花錢"],["計劃通","隨興派"],["文字訊息","講電話"],["小吃攤","餐廳"],
+  ["辣","不辣"],["冰的","熱的"],["麵包","饅頭"],["珍珠奶茶","水果茶"],
+  ["看書","打電動"],["早餐吃飽","睡到最後一刻"],["自己旅行","跟團"],["拍照","錄影"],
+  ["鹹酥雞","雞排"],["豆花","仙草"],["夜市","老街"],["KTV","酒吧"],
+  ["先洗頭","先洗身體"],["牙膏擠中間","牙膏擠尾巴"]
+];
+var DESCRIBE_WORDS = [
+  "珍珠奶茶","夜市","颱風","地震","火鍋","捷運","機車","雨傘","冰箱","洗衣機",
+  "聖誕老人","超人","海盜","忍者","殭屍","機器人","外星人","美人魚","恐龍","企鵝",
+  "游泳","跳舞","唱歌","煮飯","打噴嚏","做夢","迷路","遲到","加班","考試",
+  "生日蛋糕","紅包","鞭炮","燈籠","月餅","粽子","湯圓","烤肉","放風箏","釣魚",
+  "手機沒電","塞車","排隊","打折","中獎","失戀","求婚","搬家","露營","泡溫泉"
+];
+/* 誰是臥底詞庫：[平民詞, 臥底詞]，兩詞相近但不同 */
+var UC_WORDS = [
+  ["珍珠奶茶","鮮奶茶"],["牛肉麵","牛肉湯麵"],["火鍋","麻辣鍋"],["壽司","生魚片"],
+  ["漢堡","三明治"],["披薩","蔥油餅"],["雞排","鹽酥雞"],["豆漿","米漿"],
+  ["咖啡","拿鐵"],["啤酒","調酒"],["冰淇淋","霜淇淋"],["蛋糕","布丁"],
+  ["電影院","KTV"],["夜市","百貨公司"],["海邊","游泳池"],["溫泉","三溫暖"],
+  ["露營","野餐"],["演唱會","音樂節"],["健身房","瑜珈教室"],["圖書館","書店"],
+  ["捷運","公車"],["機車","腳踏車"],["飛機","高鐵"],["計程車","Uber"],
+  ["手機","平板"],["筆電","桌機"],["耳機","喇叭"],["相機","攝影機"],
+  ["雨傘","雨衣"],["墨鏡","眼鏡"],["手錶","鬧鐘"],["背包","行李箱"],
+  ["貓","狗"],["企鵝","海豹"],["熊貓","無尾熊"],["老虎","獅子"],
+  ["蘋果","水梨"],["西瓜","哈密瓜"],["草莓","櫻桃"],["芒果","鳳梨"],
+  ["老師","教授"],["醫生","護士"],["警察","消防員"],["廚師","服務生"],
+  ["聖誕節","跨年"],["生日","週年慶"],["婚禮","尾牙"],["考試","面試"]
+];
 var PHYSICAL_TASKS = [
   {emoji:"🎲",text:"現場拿真骰子（或用手機骰子 App）各擲一次，點數最小的輸。"},
   {emoji:"🃏",text:"現場抽真撲克牌各一張，牌面最小的輸（A 最大）。"},
@@ -654,9 +707,15 @@ var demoMode = false;
 var lastSpinNonce = 0, wheelSig = "", toastTimer = null, lastVibeKey = "";
 /* 主持人本機設定（同步進 state 給大家看） */
 var hostPickCount = 3, hostCustomCount = 4, hostMode = "rps";
-var hostMaxLevel = 3, hostQuestionMode = "picker";
+var hostQuestionMode = "picker", hostGameType = "td";
 /* 本機互動暫存（不進 state） */
-var chooseSel = {key:"",type:"truth",level:2};
+var chooseSel = {key:"",type:"truth"};
+var pickLevelSel = {key:"",level:2}; /* 出題官本機選的尺度上限 */
+var myUcWord = "", myUcRound = 0; /* 臥底：主持人私下發給我的詞 */
+var hostPwSecret = 0, hostUcWords = {}, hostUcSpies = []; /* 主持人本機秘密，不進 state */
+var hostEitherVotes = {}, hostDescWord = "", hostDescTimer = null, hostKingNums = {};
+var myDescWord = "", myKingNum = 0;
+var kingSel = {num:1,drinks:1};
 var physicalSel = {key:"",ids:{}};
 var reactionLocal = {key:"",goAt:0};
 var tapLocal = {key:"",count:0,started:false,endsAt:0,submitted:false};
@@ -788,6 +847,13 @@ var buildEmojiPick;
   applyTheme(autoKey);
 })();
 
+/* 分享連結帶 ?room=XXXXXX 時自動填入房間碼 */
+(function(){
+  try{
+    var m=location.search.match(/[?&]room=([A-Za-z0-9]{6})/);
+    if(m)$("roomInput").value=m[1].toUpperCase();
+  }catch(e){}
+})();
 function readProfile(){
   myName=$("myName").value.trim().replace(/\s+/g," ");
   if(!myName){showErr("先取個名字吧，大家才知道你是誰 🎉");$("myName").focus();return false;}
@@ -799,7 +865,7 @@ function makePlayer(isHost){
 }
 function freshState(code,hostPlayer){
   return {roomCode:code,theme:currentTheme,phase:"lobby",round:1,players:[hostPlayer],
-    pickCount:3,customCount:4,mode:"rps",maxLevel:3,questionMode:"picker",
+    pickCount:3,customCount:4,mode:"rps",questionMode:"picker",gameType:"td",pw:null,uc:null,partyResult:null,either:null,desc:null,king:null,
     selectedIds:[],picks:{},losers:[],prevLosers:[],choices:{},cards:{},pickQueue:[],
     teams:{},physicalTask:null,reactionDelay:3000,deck:[],event:null,pointsAwarded:false,
     battleRound:1,tie:false,message:"等朋友加入，主持人準備好就轉盤！",
@@ -880,6 +946,12 @@ $("joinBtn").onclick=function(){
           state.players=state.players.map(sanitizePlayer).filter(Boolean);
         }
         render();
+      }else if(msg.type==="private"&&msg.kind==="ucWord"){
+        myUcWord=String(msg.word||"");myUcRound=msg.round||0;render();
+      }else if(msg.type==="private"&&msg.kind==="descWord"){
+        myDescWord=String(msg.word||"");render();
+      }else if(msg.type==="private"&&msg.kind==="kingNum"){
+        myKingNum=parseInt(msg.num,10)||0;render();
       }else if(msg.type==="reject"){
         done=true;clearTimeout(timer);btn.disabled=false;btn.textContent="加入房間";
         showErr(msg.reason||"加入失敗，請再試一次。");
@@ -931,6 +1003,15 @@ function setupHostConn(conn){
         state.players.push(p);
       }
       connPlayer[conn.peer]=p.id;
+      if(state.phase==="undercover"&&hostUcWords[p.id]){
+        try{conn.send({type:"private",kind:"ucWord",word:hostUcWords[p.id],round:state.round});}catch(e){}
+      }
+      if(state.phase==="describe"&&state.desc&&state.desc.describerId===p.id&&hostDescWord){
+        try{conn.send({type:"private",kind:"descWord",word:hostDescWord});}catch(e){}
+      }
+      if(state.phase==="king"&&hostKingNums[p.id]){
+        try{conn.send({type:"private",kind:"kingNum",num:hostKingNums[p.id]});}catch(e){}
+      }
       state.message=p.name+" 加入了！目前 "+activePlayers().length+" 人。";
       broadcast();render();toast(p.name+" 加入房間 🎉");
     }else{
@@ -955,6 +1036,21 @@ function sendAction(msg){
   if(role==="host")handleAction(myId,msg);
   else if(hostConn&&hostConn.open)hostConn.send(msg);
 }
+function inviteUrl(){
+  var code=state?state.roomCode:"";
+  return location.origin+location.pathname+"?openExternalBrowser=1"
+    +(code?"&room="+encodeURIComponent(code):"");
+}
+$("shareBtn").onclick=function(){
+  var url=inviteUrl();
+  var text="來玩派對遊戲！點連結用外部瀏覽器開啟，房間碼已經幫你填好了 🎉 "+url;
+  if(navigator.share){
+    navigator.share({title:"派對遊戲邀請",text:text,url:url}).catch(function(){});
+  }else if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){toast("邀請連結複製好了，貼到 LINE 給朋友 📤");},
+      function(){toast(url);});
+  }else toast(url);
+};
 $("copyCodeBtn").onclick=function(){
   var code=state?state.roomCode:"";
   if(navigator.clipboard&&navigator.clipboard.writeText){
@@ -1005,7 +1101,7 @@ function dealAfterChoices(){
       state.pickQueue.push(id);
     }else{
       var ch=state.choices[id];
-      state.cards[id]=drawRandomCard(ch.type,ch.level);
+      state.cards[id]=drawRandomCard(ch.type,1+Math.floor(Math.random()*3));
     }
   });
   if(state.pickQueue.length){
@@ -1088,6 +1184,21 @@ function drawFromDeck(){
 function handleAction(pid,msg){
   if(role!=="host"||!state)return;
   var p=playerById(pid);if(!p)return;
+  if(msg.type==="pwGuess"&&state.phase==="password"){
+    handlePasswordGuess(pid,msg);broadcast();render();demoAuto();return;
+  }
+  if((msg.type==="ucDescribe"||msg.type==="ucVote")&&state.phase==="undercover"){
+    handleUndercover(pid,msg);broadcast();render();demoAuto();return;
+  }
+  if(msg.type==="eitherVote"&&state.phase==="either"){
+    handleEither(pid,msg);broadcast();render();demoAuto();return;
+  }
+  if(msg.type==="descGuess"&&state.phase==="describe"){
+    handleDescribeGuess(pid,msg);broadcast();render();demoAuto();return;
+  }
+  if(msg.type==="kingCommand"&&state.phase==="king"){
+    handleKingCommand(pid,msg);broadcast();render();demoAuto();return;
+  }
   if(msg.type==="pick"&&state.phase==="battle"&&state.selectedIds.indexOf(pid)>=0){
     if(state.mode==="rps"&&RPS[msg.value])state.picks[pid]=msg.value;
     else if(state.mode==="color"&&state.picks[pid]===undefined){
@@ -1113,8 +1224,7 @@ function handleAction(pid,msg){
   }else if(msg.type==="choose"&&state.phase==="choose"&&state.losers.indexOf(pid)>=0){
     if(state.choices[pid])return;
     var type=msg.value==="dare"?"dare":"truth";
-    var level=Math.max(1,Math.min(state.maxLevel,parseInt(msg.level,10)||1));
-    state.choices[pid]={type:type,level:level};
+    state.choices[pid]={type:type};
     if(state.losers.every(function(id){return state.choices[id];}))dealAfterChoices();
     else state.message="等其他輸家選真心話／大冒險…";
   }else if(msg.type==="pickQuestion"&&state.phase==="pickQuestion"){
@@ -1123,16 +1233,17 @@ function handleAction(pid,msg){
     var isPicker=eligiblePickers(target).indexOf(pid)>=0;
     if(!isPicker&&!p.isHost)return;
     var ch=state.choices[target];if(!ch)return;
+    var cap=Math.max(1,Math.min(3,parseInt(msg.level,10)||2));
     var card=null;
     if(typeof msg.customText==="string"&&msg.customText.trim()){
-      card=makeCard(ch.type,ch.level,msg.customText.trim().slice(0,80),p.name,true);
+      card=makeCard(ch.type,cap,msg.customText.trim().slice(0,80),p.name,true);
     }else{
       var bank=bankOf(ch.type),idx=parseInt(msg.index,10);
-      if(isNaN(idx)||!bank[idx]||bank[idx][1]!==ch.level)return;
+      if(isNaN(idx)||!bank[idx]||bank[idx][1]>cap)return;
       if(bank[idx][2]&&bank[idx][2]!==(state.theme||currentTheme))return;
       if(usedOf(ch.type).indexOf(idx)>=0)return;
       usedOf(ch.type).push(idx);
-      card=makeCard(ch.type,ch.level,bank[idx][0],p.name,false);
+      card=makeCard(ch.type,bank[idx][1],bank[idx][0],p.name,false);
     }
     state.cards[target]=card;
     state.pickQueue.shift();
@@ -1169,12 +1280,301 @@ function handleAction(pid,msg){
   }else return;
   broadcast();render();demoAuto();
 }
+function startDescribeRound(){
+  var d=state.desc;
+  var describerId=d.order[d.idx%d.order.length];
+  hostDescWord=DESCRIBE_WORDS[Math.floor(Math.random()*DESCRIBE_WORDS.length)];
+  d.describerId=describerId;d.guesses=[];d.solvedBy=null;d.revealed=null;
+  d.endsAt=Date.now()+60000;
+  sendPrivate(describerId,{type:"private",kind:"descWord",word:hostDescWord});
+  if(describerId===myId)myDescWord=hostDescWord;
+  state.message=playerById(describerId).name+" 描述、大家搶答！60 秒內猜中詞語 🗣️";
+  clearTimeout(hostDescTimer);
+  hostDescTimer=setTimeout(function(){
+    if(!state||state.phase!=="describe"||!state.desc||state.desc.solvedBy||state.desc.revealed)return;
+    state.desc.revealed=hostDescWord;
+    var dp=playerById(state.desc.describerId);
+    if(dp)dp.drinks+=1;
+    state.message="時間到！答案是「"+hostDescWord+"」，"+(dp?dp.name:"")+" 罰酒 1 🍺";
+    broadcast();render();
+  },60500);
+  broadcast();render();demoAuto();
+}
+function startKingRound(){
+  var act=activePlayers();
+  state.selectedIds=act.map(function(p){return p.id;});
+  var kingId=state.selectedIds[Math.floor(Math.random()*state.selectedIds.length)];
+  var others=shuffle(state.selectedIds.filter(function(id){return id!==kingId;}));
+  hostKingNums={};
+  others.forEach(function(id,i){
+    hostKingNums[id]=i+1;
+    sendPrivate(id,{type:"private",kind:"kingNum",num:i+1});
+  });
+  if(kingId!==myId)myKingNum=hostKingNums[myId]||0;else myKingNum=0;
+  state.king={kingId:kingId,maxNum:others.length,command:null,targetNum:null,
+    drinks:1,reveal:null};
+  state.phase="king";
+  state.message="國王是 "+playerById(kingId).name+" 👑 其他人看好自己的號碼，國王準備下令！";
+  broadcast();render();demoAuto();
+}
+function hostEitherNext(){
+  var e=state.either;if(!e)return;
+  hostEitherVotes={};
+  e.q=EITHER_QS[Math.floor(Math.random()*EITHER_QS.length)];
+  e.stage="vote";e.votedIds=[];e.result=null;e.round++;
+  state.message="二選一第 "+e.round+" 題！同時選邊，少數派喝 🍺";
+  broadcast();render();demoAuto();
+}
+function hostDescNext(){
+  if(!state.desc)return;
+  state.desc.idx++;
+  startDescribeRound();
+}
+function handleEither(pid,msg){
+  var e=state.either;if(!e||e.stage!=="vote")return;
+  if(state.selectedIds.indexOf(pid)<0)return;
+  hostEitherVotes[pid]=msg.value==="b"?"b":"a";
+  e.votedIds=Object.keys(hostEitherVotes);
+  var voters=state.selectedIds.filter(function(id){var p=playerById(id);return p&&p.online;});
+  if(!voters.every(function(id){return hostEitherVotes[id];})){
+    state.message="選邊中…（"+e.votedIds.length+"/"+voters.length+"）";
+    return;
+  }
+  var aIds=voters.filter(function(id){return hostEitherVotes[id]==="a";});
+  var bIds=voters.filter(function(id){return hostEitherVotes[id]==="b";});
+  e.stage="reveal";
+  e.result={aIds:aIds,bIds:bIds};
+  if(aIds.length===bIds.length){
+    voters.forEach(function(id){playerById(id).drinks+=1;});
+    state.message="平手！兩邊一樣多人，全員喝 1 🍺";
+  }else{
+    var minority=aIds.length<bIds.length?aIds:bIds;
+    var majority=aIds.length<bIds.length?bIds:aIds;
+    if(minority.length===0){
+      majority.forEach(function(id){var p=playerById(id);p.points=(p.points||0)+2;});
+      state.message="全員同一邊，默契滿分！各 +2 ⭐";
+    }else{
+      minority.forEach(function(id){playerById(id).drinks+=1;});
+      majority.forEach(function(id){var p=playerById(id);p.points=(p.points||0)+1;});
+      state.message="少數派喝 1 🍺，多數派各 +1 ⭐";
+    }
+  }
+}
+function handleDescribeGuess(pid,msg){
+  var d=state.desc;if(!d||d.solvedBy||d.revealed)return;
+  if(pid===d.describerId||state.selectedIds.indexOf(pid)<0)return;
+  var txt=String(msg.text||"").trim().slice(0,20);
+  if(!txt)return;
+  var ok=txt===hostDescWord;
+  d.guesses.push({pid:pid,text:txt,ok:ok});
+  if(d.guesses.length>30)d.guesses=d.guesses.slice(-30);
+  if(ok){
+    d.solvedBy=pid;d.revealed=hostDescWord;
+    clearTimeout(hostDescTimer);
+    var gp=playerById(pid),dp=playerById(d.describerId);
+    gp.points=(gp.points||0)+3;if(dp)dp.points=(dp.points||0)+2;
+    state.selectedIds.forEach(function(id){
+      if(id!==pid&&id!==d.describerId)playerById(id).drinks+=1;
+    });
+    state.message=gp.name+" 猜中了！答案「"+hostDescWord+"」，其他人喝 1 🍺";
+  }
+}
+function handleKingCommand(pid,msg){
+  var k=state.king;if(!k||k.command||pid!==k.kingId)return;
+  var target=parseInt(msg.targetNum,10);
+  if(isNaN(target)||target<1||target>k.maxNum)return;
+  k.command=String(msg.text||"").trim().slice(0,60)||"喝酒！";
+  k.targetNum=target;
+  k.drinks=Math.max(1,Math.min(3,parseInt(msg.drinks,10)||1));
+  k.reveal={};
+  Object.keys(hostKingNums).forEach(function(id){k.reveal[id]=hostKingNums[id];});
+  var hitId=Object.keys(hostKingNums).filter(function(id){
+    return hostKingNums[id]===target;})[0];
+  if(hitId){
+    var hp=playerById(hitId);
+    hp.drinks+=k.drinks;hp.streak=(hp.streak||0)+1;
+    state.losers=[hitId];
+    state.message="國王命令：「"+k.command+"」——"+target+" 號是 "+hp.name
+      +"，罰酒 "+k.drinks+" 🍺";
+  }
+}
+
+
+/* ============ 派對遊戲：終極密碼 / 誰是臥底（主持人執行） ============ */
+function sendPrivate(pid,msg){
+  if(pid===myId)return;
+  Object.keys(conns).forEach(function(k){
+    if(connPlayer[k]===pid){try{conns[k].send(msg);}catch(e){}}
+  });
+}
+function partyFinish(title,lines,loserIds){
+  state.phase="partyResult";
+  state.partyResult={title:title,lines:lines,loserIds:loserIds};
+  state.losers=loserIds.slice();
+  state.message=title;
+}
+function hostStartParty(){
+  var act=activePlayers();
+  syncSettings();
+  state.selectedIds=act.map(function(p){return p.id;});
+  state.losers=[];state.choices={};state.cards={};state.pickQueue=[];state.event=null;
+  if(hostGameType==="password"){
+    if(act.length<2){toast("終極密碼至少要 2 個人 🔢");return;}
+    hostPwSecret=2+Math.floor(Math.random()*98); /* 2~99 */
+    state.pw={low:1,high:100,order:shuffle(state.selectedIds),turn:0,history:[]};
+    state.phase="password";
+    state.message="終極密碼開始！範圍 1 ~ 100，猜中爆炸數字的人喝 🍺";
+  }else if(hostGameType==="undercover"){
+    if(act.length<4){toast("誰是臥底至少要 4 個人（可以加示範玩家）🕵️");return;}
+    var pair=UC_WORDS[Math.floor(Math.random()*UC_WORDS.length)];
+    var flip=Math.random()<0.5;
+    var civWord=flip?pair[0]:pair[1],spyWord=flip?pair[1]:pair[0];
+    var spyCount=act.length>=7?2:1;
+    hostUcSpies=shuffle(state.selectedIds).slice(0,spyCount);
+    hostUcWords={};
+    state.selectedIds.forEach(function(id){
+      hostUcWords[id]=hostUcSpies.indexOf(id)>=0?spyWord:civWord;
+      sendPrivate(id,{type:"private",kind:"ucWord",word:hostUcWords[id],round:state.round});
+    });
+    if(role==="host"){myUcWord=hostUcWords[myId]||"";myUcRound=state.round;}
+    state.uc={stage:"describe",round:1,alive:state.selectedIds.slice(),
+      order:shuffle(state.selectedIds),descIdx:0,descriptions:{},votes:{},
+      candidates:null,revealed:{},spyCount:spyCount,civWord:null,spyWord:null};
+    state.phase="undercover";
+    state.message="誰是臥底開始！每個人拿到一個詞，輪流描述，不能直接說出詞本身 🕵️";
+  }else if(hostGameType==="either"){
+    if(act.length<3){toast("二選一至少要 3 個人 🤔");return;}
+    hostEitherVotes={};
+    state.either={q:EITHER_QS[Math.floor(Math.random()*EITHER_QS.length)],
+      stage:"vote",votedIds:[],result:null,round:1};
+    state.phase="either";
+    state.message="二選一默契考驗！同時選邊，少數派喝 🍺";
+  }else if(hostGameType==="describe"){
+    if(act.length<3){toast("你說我猜至少要 3 個人 🗣️");return;}
+    state.desc={order:shuffle(state.selectedIds),idx:0};
+    state.phase="describe";
+    startDescribeRound();
+    return; /* startDescribeRound 會 broadcast/render/demoAuto */
+  }else if(hostGameType==="king"){
+    if(act.length<3){toast("國王遊戲至少要 3 個人 👑");return;}
+    startKingRound();
+    return;
+  }else return;
+  broadcast();render();demoAuto();
+}
+function pwCurrentId(){
+  var pw=state.pw;if(!pw)return null;
+  for(var i=0;i<pw.order.length;i++){
+    var id=pw.order[(pw.turn+i)%pw.order.length];
+    var p=playerById(id);
+    if(p&&p.online)return id;
+  }
+  return pw.order[pw.turn%pw.order.length];
+}
+function handlePasswordGuess(pid,msg){
+  var pw=state.pw;if(!pw||pwCurrentId()!==pid)return;
+  var g=parseInt(msg.value,10);
+  if(isNaN(g)||g<=pw.low||g>=pw.high)return;
+  var p=playerById(pid);
+  if(g===hostPwSecret){
+    pw.history.push({pid:pid,guess:g,result:"boom"});
+    p.drinks+=2;p.streak=(p.streak||0)+1;
+    state.selectedIds.forEach(function(id){
+      if(id!==pid){var q=playerById(id);if(q){q.points=(q.points||0)+2;q.streak=0;}}
+    });
+    partyFinish("💥 "+p.name+" 猜中終極密碼 "+g+"，爆炸了！",
+      [p.name+" 罰酒 2 🍺，其他人各 +2 ⭐"],[pid]);
+    return;
+  }
+  if(g<hostPwSecret){pw.low=g;pw.history.push({pid:pid,guess:g,result:"low"});}
+  else{pw.high=g;pw.history.push({pid:pid,guess:g,result:"high"});}
+  pw.turn=(pw.order.indexOf(pid)+1)%pw.order.length;
+  state.message=p.name+" 猜 "+g+"，"+(g<hostPwSecret?"太小了":"太大了")
+    +"！範圍縮小到 "+pw.low+" ~ "+pw.high;
+}
+function ucCurrentDescId(){
+  var uc=state.uc;if(!uc||uc.stage!=="describe")return null;
+  return uc.order[uc.descIdx]||null;
+}
+function ucCheckWin(){
+  var uc=state.uc;
+  var spiesAlive=uc.alive.filter(function(id){return hostUcSpies.indexOf(id)>=0;});
+  var civsAlive=uc.alive.filter(function(id){return hostUcSpies.indexOf(id)<0;});
+  if(!spiesAlive.length||spiesAlive.length>=civsAlive.length){
+    var civWin=!spiesAlive.length;
+    var pairWords={};
+    Object.keys(hostUcWords).forEach(function(id){pairWords[hostUcWords[id]]=true;});
+    uc.civWord=hostUcWords[civsAlive[0]||uc.alive[0]]||"";
+    uc.spyWord=hostUcWords[hostUcSpies[0]]||"";
+    var loserIds=civWin?hostUcSpies.slice():civsAlive.concat(
+      Object.keys(uc.revealed).filter(function(id){return uc.revealed[id]==="civ";}));
+    loserIds.forEach(function(id){var p=playerById(id);if(p){p.drinks+=2;p.streak=(p.streak||0)+1;}});
+    state.selectedIds.forEach(function(id){
+      if(loserIds.indexOf(id)<0){var p=playerById(id);if(p){p.points=(p.points||0)+3;p.streak=0;}}
+    });
+    partyFinish(civWin?"🎉 平民獲勝，臥底全被抓出來了！":"🕵️ 臥底獲勝，成功混到最後！",
+      ["平民詞「"+uc.civWord+"」 vs 臥底詞「"+uc.spyWord+"」",
+       "臥底是："+hostUcSpies.map(function(id){return playerById(id).name;}).join("、"),
+       "輸家罰酒 2 🍺，贏家各 +3 ⭐"],loserIds);
+    return true;
+  }
+  return false;
+}
+function ucTallyVotes(){
+  var uc=state.uc,counts={};
+  Object.keys(uc.votes).forEach(function(pid){
+    counts[uc.votes[pid]]=(counts[uc.votes[pid]]||0)+1;
+  });
+  var max=0;
+  Object.keys(counts).forEach(function(id){if(counts[id]>max)max=counts[id];});
+  var top=Object.keys(counts).filter(function(id){return counts[id]===max;});
+  if(top.length>1){
+    uc.candidates=top;uc.votes={};
+    state.message="投票平手！"+top.map(function(id){return playerById(id).name;}).join("、")
+      +" 之間重新投票 🗳️";
+    return;
+  }
+  var out=top[0],p=playerById(out);
+  var isSpy=hostUcSpies.indexOf(out)>=0;
+  uc.revealed[out]=isSpy?"spy":"civ";
+  uc.alive=uc.alive.filter(function(id){return id!==out;});
+  uc.candidates=null;uc.votes={};
+  if(ucCheckWin())return;
+  uc.round++;uc.stage="describe";
+  uc.order=shuffle(uc.alive);uc.descIdx=0;uc.descriptions={};
+  state.message=p.name+" 被投票淘汰，他是"+(isSpy?"🕵️ 臥底":"👤 平民")
+    +"！第 "+uc.round+" 輪描述開始";
+}
+function handleUndercover(pid,msg){
+  var uc=state.uc;if(!uc)return;
+  if(msg.type==="ucDescribe"&&uc.stage==="describe"&&ucCurrentDescId()===pid){
+    var txt=String(msg.text||"").trim().slice(0,40);
+    if(!txt)return;
+    uc.descriptions[pid]=txt;
+    uc.descIdx++;
+    while(uc.descIdx<uc.order.length&&uc.alive.indexOf(uc.order[uc.descIdx])<0)uc.descIdx++;
+    if(uc.descIdx>=uc.order.length){
+      uc.stage="vote";uc.votes={};
+      state.message="描述結束，投票抓臥底！每人投一位最可疑的 🗳️";
+    }else{
+      state.message="換 "+playerById(uc.order[uc.descIdx]).name+" 描述他的詞…";
+    }
+  }else if(msg.type==="ucVote"&&uc.stage==="vote"&&uc.alive.indexOf(pid)>=0){
+    var target=msg.target;
+    if(uc.alive.indexOf(target)<0||target===pid)return;
+    if(uc.candidates&&uc.candidates.indexOf(target)<0)return;
+    uc.votes[pid]=target;
+    var voters=uc.alive.filter(function(id){var p=playerById(id);return p&&p.online;});
+    if(voters.every(function(id){return uc.votes[id];}))ucTallyVotes();
+    else state.message="投票中…（"+Object.keys(uc.votes).length+"/"+voters.length+"）";
+  }else return;
+}
 
 /* ============ 主持人操作 ============ */
 function syncSettings(){
   if(role!=="host"||!state)return;
   state.pickCount=hostPickCount;state.customCount=hostCustomCount;
-  state.mode=hostMode;state.maxLevel=hostMaxLevel;state.questionMode=hostQuestionMode;
+  state.mode=hostMode;state.questionMode=hostQuestionMode;state.gameType=hostGameType;
   broadcast();
 }
 function effectiveCount(act){
@@ -1242,7 +1642,7 @@ function hostNextBattle(){
     state.message="第 "+state.battleRound+" 次決勝，再來！";
   }else{
     state.phase="choose";state.choices={};
-    state.message="輸家選真心話還是大冒險？選等級，越辣完成積分越多 ⭐";
+    state.message="輸家選真心話還是大冒險？題目尺度由出題官決定 😈";
   }
   broadcast();render();demoAuto();
 }
@@ -1272,6 +1672,9 @@ function hostNextRound(){
   state.phase="lobby";state.round++;
   state.selectedIds=[];state.picks={};state.losers=[];state.choices={};
   state.cards={};state.pickQueue=[];state.teams={};state.event=null;state.physicalTask=null;
+  state.pw=null;state.uc=null;state.partyResult=null;state.either=null;state.desc=null;state.king=null;
+  hostPwSecret=0;hostUcWords={};hostUcSpies=[];hostEitherVotes={};hostDescWord="";hostKingNums={};
+  clearTimeout(hostDescTimer);
   state.message="第 "+state.round+" 輪！主持人準備好就轉盤 🎡"
     +(state.questionMode==="picker"&&state.prevLosers.length
       ?"（上一輪輸家本輪負責出題 😈）":"");
@@ -1310,21 +1713,51 @@ function demoAuto(){
         else if(state.mode==="team")handleAction(p.id,{type:"pick",value:34+Math.floor(Math.random()*46)});
         else if(state.mode!=="physical")handleAction(p.id,{type:"pick"});
       }else if(state.phase==="choose"&&state.losers.indexOf(p.id)>=0&&!state.choices[p.id]){
-        handleAction(p.id,{type:"choose",
-          value:Math.random()<0.5?"truth":"dare",
-          level:1+Math.floor(Math.random()*state.maxLevel)});
+        handleAction(p.id,{type:"choose",value:Math.random()<0.5?"truth":"dare"});
       }else if(state.phase==="pickQuestion"&&state.pickQueue.length){
         var target=state.pickQueue[0];
         if(eligiblePickers(target).indexOf(p.id)>=0){
           var ch=state.choices[target],bank=bankOf(ch.type);
-          var opts=bank.map(function(q,ix){return ix;}).filter(function(ix){
-            return bank[ix][1]===ch.level&&usedOf(ch.type).indexOf(ix)<0;
+          var cap=1+Math.floor(Math.random()*3);
+          var opts=questionPool(ch.type).filter(function(ix){
+            return bank[ix][1]<=cap&&usedOf(ch.type).indexOf(ix)<0;
           });
           if(opts.length){
-            handleAction(p.id,{type:"pickQuestion",target:target,
+            handleAction(p.id,{type:"pickQuestion",target:target,level:cap,
               index:opts[Math.floor(Math.random()*opts.length)]});
           }
         }
+      }else if(state.phase==="password"&&pwCurrentId()===p.id){
+        var pw=state.pw,mid=Math.floor((pw.low+pw.high)/2);
+        if(mid<=pw.low)mid=pw.low+1;
+        handleAction(p.id,{type:"pwGuess",value:mid});
+      }else if(state.phase==="undercover"&&state.uc){
+        var uc=state.uc;
+        if(uc.stage==="describe"&&ucCurrentDescId()===p.id){
+          var hints=["這個東西我滿喜歡的","平常蠻常接觸到的","有點甜甜的感覺",
+            "跟朋友一起的時候會想到它","算是日常生活中常見的","我覺得它蠻受歡迎的"];
+          handleAction(p.id,{type:"ucDescribe",
+            text:hints[Math.floor(Math.random()*hints.length)]});
+        }else if(uc.stage==="vote"&&uc.alive.indexOf(p.id)>=0&&!uc.votes[p.id]){
+          var opts=uc.alive.filter(function(id){
+            return id!==p.id&&(!uc.candidates||uc.candidates.indexOf(id)>=0);
+          });
+          if(opts.length)handleAction(p.id,{type:"ucVote",
+            target:opts[Math.floor(Math.random()*opts.length)]});
+        }
+      }else if(state.phase==="either"&&state.either&&state.either.stage==="vote"
+          &&state.selectedIds.indexOf(p.id)>=0&&!hostEitherVotes[p.id]){
+        handleAction(p.id,{type:"eitherVote",value:Math.random()<0.5?"a":"b"});
+      }else if(state.phase==="describe"&&state.desc&&!state.desc.solvedBy&&!state.desc.revealed
+          &&state.desc.describerId!==p.id&&state.selectedIds.indexOf(p.id)>=0){
+        if(Math.random()<0.35)handleAction(p.id,{type:"descGuess",text:hostDescWord});
+        else handleAction(p.id,{type:"descGuess",
+          text:DESCRIBE_WORDS[Math.floor(Math.random()*DESCRIBE_WORDS.length)]});
+      }else if(state.phase==="king"&&state.king&&!state.king.command
+          &&state.king.kingId===p.id){
+        handleAction(p.id,{type:"kingCommand",
+          targetNum:1+Math.floor(Math.random()*state.king.maxNum),
+          text:"喝酒！",drinks:1+Math.floor(Math.random()*2)});
       }else if(state.phase==="card"&&state.cards[p.id]&&!state.cards[p.id].resolved){
         handleAction(p.id,{type:"resolve",how:Math.random()<0.75?"done":"drink"});
       }
@@ -1378,9 +1811,10 @@ function render(){
   $("roomCodeText").textContent=state.roomCode;
   $("roomCodeBox").firstChild.textContent=demoMode?"試玩模式 ":"房間碼 ";
   $("copyCodeBtn").style.display=demoMode?"none":"";
+  $("shareBtn").style.display=demoMode?"none":"";
   $("statusLine").innerHTML="<b>第 "+state.round+" 輪</b> · "+esc(state.message||"");
   buildWheel();
-  var showSel=["battle","battleResult","choose","pickQuestion","card"].indexOf(state.phase)>=0;
+  var showSel=["battle","battleResult","choose","pickQuestion","card","password","undercover","either","describe","king","partyResult"].indexOf(state.phase)>=0;
   $("selectedChips").innerHTML=showSel?state.selectedIds.map(function(id){
     var p=playerById(id);if(!p)return"";
     var team=state.mode==="team"&&state.teams[id]
@@ -1467,9 +1901,12 @@ function settingsSummary(){
     :state.pickCount==="custom"?"自定義 "+state.customCount+" 人"
     :"轉 "+state.pickCount+" 人";
   var m=MODES[state.mode]||MODES.rps;
-  return count+" · "+m.emoji+" "+m.label+" · 尺度上限 "
-    +LEVELS[state.maxLevel].icon+" "+LEVELS[state.maxLevel].label
-    +" · "+(state.questionMode==="picker"?"上一輪輸家出題 😈":"隨機抽題 🎲");
+  if(state.gameType&&state.gameType!=="td"){
+    var g=GAME_TYPES[state.gameType];
+    return g.emoji+" "+g.label+" · "+g.desc;
+  }
+  return count+" · "+m.emoji+" "+m.label
+    +" · "+(state.questionMode==="picker"?"上一輪輸家出題、決定尺度 😈":"隨機抽題 🎲");
 }
 function renderPanel(){
   clearTimeout(reactionTimer);clearInterval(tapInterval);
@@ -1478,8 +1915,26 @@ function renderPanel(){
   if(state.phase==="lobby"){
     if(isHost){
       var actN=activePlayers().length;
-      html+='<h2>🎡 主持人控制台</h2><p class="hint">目前 '+actN+' 人在房間裡。朋友還沒進來就把房間碼給他們；人齊了設定好就轉盤。</p>'
-        +'<label class="lab" style="margin-top:14px;">一次轉幾個人？</label><div class="seg" id="countSeg">'
+      html+='<h2>🎡 主持人控制台</h2><p class="hint">目前 '+actN+' 人在房間裡。朋友還沒進來就把房間碼給他們；人齊了選遊戲開始。</p>'
+        +'<label class="lab" style="margin-top:14px;">選遊戲</label><div class="mode-grid">'
+        +Object.keys(GAME_TYPES).map(function(k){
+            var g=GAME_TYPES[k];
+            return '<button data-gametype="'+k+'" class="'+(hostGameType===k?"sel":"")+'">'
+              +g.emoji+" "+g.label+"<small>"+g.desc+"</small></button>";
+          }).join("")+"</div>";
+      if(hostGameType!=="td"){
+        var gg=GAME_TYPES[hostGameType];
+        var need=hostGameType==="password"?2:hostGameType==="undercover"?4:3;
+        html+='<p class="hint">'+gg.emoji+" "+gg.label+"："+gg.desc
+          +"。需要至少 "+need+" 人（目前 "+actN+" 人"
+          +(actN<need?"，可以先加示範玩家":"")+"）。</p>"
+          +'<button class="btn-red big-btn" id="startPartyBtn" '+(actN<need?"disabled":"")+">"
+          +gg.emoji+" 開始"+gg.label+"</button>"
+          +'<div class="host-tools"><button class="btn-ghost addDemoBtn">＋ 加示範玩家</button>'
+          +'<button class="btn-ghost cheersBtn">🍺 全員乾杯</button>'
+          +'<button class="btn-ghost resetDrinksBtn">記錄歸零</button></div>';
+      }else{
+      html+='<label class="lab" style="margin-top:14px;">一次轉幾個人？</label><div class="seg" id="countSeg">'
         +[[1,"轉 1 人"],[2,"轉 2 人"],[3,"轉 3 人"],["all","全部人"],["custom","自定義"]].map(function(o){
             return '<button data-count="'+o[0]+'" class="'+(String(hostPickCount)===String(o[0])?"sel":"")+'">'+o[1]+"</button>";
           }).join("")+"</div>";
@@ -1499,24 +1954,19 @@ function renderPanel(){
                 +m.emoji+" "+m.label+"<small>"+m.desc+"</small></button>";
             }).join("")+"</div>";
       });
-      html+='<label class="lab" style="margin-top:16px;">題目尺度上限</label><div class="seg level-seg" id="levelSeg">'
-        +[1,2,3].map(function(lv){
-            return '<button data-maxlevel="'+lv+'" class="'+(hostMaxLevel===lv?"sel":"")+'">'
-              +LEVELS[lv].icon+" "+LEVELS[lv].label+"<small>"+LEVELS[lv].desc+"</small></button>";
-          }).join("")+"</div>"
-        +'<p class="hint">輸家自己選等級（不能超過上限）：普通級不敢喝 1 🍺、保護級 2 🍺、限制級 3 🍺；完成挑戰拿同等 ⭐ 積分。</p>'
-        +'<label class="lab" style="margin-top:8px;">出題方式</label><div class="seg" id="qmodeSeg">'
+      html+='<label class="lab" style="margin-top:16px;">出題方式</label><div class="seg" id="qmodeSeg">'
         +'<button data-qmode="picker" class="'+(hostQuestionMode==="picker"?"sel":"")+'">😈 上一輪輸家出題</button>'
         +'<button data-qmode="random" class="'+(hostQuestionMode==="random"?"sel":"")+'">🎲 隨機抽題</button></div>'
-        +'<p class="hint">上一輪輸家可以從題庫挑最狠的一題，或自己寫題目。第一輪沒有上一輪輸家，會隨機抽。</p>'
+        +'<p class="hint">題目尺度（普通／保護／限制）由上一輪輸家出題時決定，輸家只選真心話／大冒險。第一輪沒有上一輪輸家，會隨機抽題。</p>'
         +'<button class="btn-red big-btn" id="spinBtn">🎡 開始轉盤</button>'
-        +'<div class="host-tools"><button class="btn-ghost" id="addDemoBtn">＋ 加示範玩家</button>'
-        +'<button class="btn-ghost" id="cheersBtn">🍺 全員乾杯</button>'
-        +'<button class="btn-ghost" id="resetDrinksBtn">記錄歸零</button></div>';
+        +'<div class="host-tools"><button class="btn-ghost addDemoBtn">＋ 加示範玩家</button>'
+        +'<button class="btn-ghost cheersBtn">🍺 全員乾杯</button>'
+        +'<button class="btn-ghost resetDrinksBtn">記錄歸零</button></div>';
+      }
     }else{
-      html+='<h2>'+themeOf(state.theme||currentTheme).emoji+' 等主持人轉盤</h2><p class="hint">你已經在房間裡了（目前 '+activePlayers().length+' 人）。盯著轉盤，被選中時在你的手機上出招。</p>'
+      html+='<h2>'+themeOf(state.theme||currentTheme).emoji+' 等主持人開始</h2><p class="hint">你已經在房間裡了（目前 '+activePlayers().length+' 人）。遊戲開始時在你的手機上操作。</p>'
         +'<p class="hint" style="margin-top:10px;">本輪設定：<b style="color:var(--gold)">'+esc(settingsSummary())+"</b></p>"
-        +'<p class="hint">玩法：轉盤抽人 → 決勝小遊戲 → 輸家選真心話／大冒險和等級，不敢就罰酒 🍺，完成拿 ⭐ 積分。</p>';
+        +'<p class="hint">玩法：主持人選遊戲（真心話大冒險／終極密碼／誰是臥底／二選一／你說我猜／國王遊戲），輸的人罰酒 🍺，贏的人拿 ⭐ 積分。</p>';
       if(state.questionMode==="picker"&&state.prevLosers.length){
         html+='<p class="hint">😈 本輪出題官：'+state.prevLosers.map(function(id){
           var p=playerById(id);return p?esc(p.name):"";}).join("、")+"（上一輪輸家）</p>";
@@ -1653,33 +2103,22 @@ function renderPanel(){
         return '<div class="battle-row loser">'+avatarHtml(p,"ava-sm")
           +'<span class="grow">'+esc(p.name)+(id===myId?"（你）":"")+"</span>"
           +'<span class="res" style="font-size:15px;">'
-          +(ch?(ch.type==="truth"?"💬 真心話":"🔥 大冒險")+" "+LEVELS[ch.level].icon+" "+LEVELS[ch.level].label
+          +(ch?(ch.type==="truth"?"💬 真心話":"🔥 大冒險")
               :'<span class="wait">選擇中…</span>')
           +"</span></div>";
       }).join("")+"</div>";
     if(iAmLoser&&!state.choices[myId]){
       var ck=state.round+"-"+state.spinNonce;
-      if(chooseSel.key!==ck){
-        chooseSel={key:ck,type:"truth",level:Math.min(2,state.maxLevel)};
-      }
-      if(chooseSel.level>state.maxLevel)chooseSel.level=state.maxLevel;
+      if(chooseSel.key!==ck)chooseSel={key:ck,type:"truth"};
       html+='<div class="choose-grid">'
         +'<button class="btn-red'+(chooseSel.type==="truth"?" sel":"")+'" data-choosetype="truth">💬 真心話<small>說實話，不然喝</small></button>'
         +'<button class="btn-green'+(chooseSel.type==="dare"?" sel":"")+'" data-choosetype="dare">🔥 大冒險<small>做就對了，不然喝</small></button></div>'
-        +'<label class="lab">選等級（越辣，罰酒越多、完成積分越多）</label>'
-        +'<div class="seg level-seg">'
-        +[1,2,3].map(function(lv){
-            var dis=lv>state.maxLevel;
-            return '<button data-chooselevel="'+lv+'" '+(dis?"disabled":"")
-              +' class="'+(chooseSel.level===lv?"sel":"")+'">'
-              +LEVELS[lv].icon+" "+LEVELS[lv].label
-              +"<small>"+(dis?"本場未開放":"不敢 "+penaltyFor(lv)+" 🍺 · 完成 +"+pointsFor(lv)+" ⭐")+"</small></button>";
-          }).join("")+"</div>"
+        +'<p class="hint" style="text-align:center;">題目尺度（🟢普通／🟡保護／🔴限制）由出題官決定，你只能選真心話或大冒險 😈</p>'
         +'<button class="btn-gold big-btn" id="confirmChooseBtn">就這個，抽題！</button>';
       if(state.questionMode==="picker"&&eligiblePickers(myId).length){
         html+='<p class="hint" style="text-align:center;margin-top:10px;">😈 提醒你：題目會由上一輪輸家 '
           +eligiblePickers(myId).map(function(id){return esc(playerById(id).name);}).join("、")
-          +" 親自幫你挑。</p>";
+          +" 親自幫你挑，尺度也由他決定。</p>";
       }
     }else if(iAmLoser){
       html+='<p class="hint">選好了，等其他輸家…</p>';
@@ -1701,20 +2140,29 @@ function renderPanel(){
       +'<div class="battle-list"><div class="battle-row loser">'+avatarHtml(target,"ava-sm")
       +'<span class="grow">'+esc(target.name)+(targetId===myId?"（你）":"")+"</span>"
       +'<span class="res" style="font-size:15px;">'+(tch.type==="truth"?"💬 真心話":"🔥 大冒險")
-      +" "+LEVELS[tch.level].icon+" "+LEVELS[tch.level].label+"</span></div></div>"
+      +"</span></div></div>"
       +'<p class="hint">出題官：'+pickers.map(function(id){
           var p=playerById(id);return esc(p.name)+(p.online?"":"（離線）");}).join("、")
       +(state.pickQueue.length>1?"　·　還有 "+state.pickQueue.length+" 位等出題":"")+"</p>";
     if(iAmPicker){
       var bank=bankOf(tch.type),used=usedOf(tch.type);
-      html+='<p class="hint">挑一題最狠的給 <b style="color:var(--gold)">'+esc(target.name)
-        +"</b>，或在最下面自己寫一題：</p>"
+      var pk2=state.round+"-"+state.spinNonce+"-"+targetId;
+      if(pickLevelSel.key!==pk2)pickLevelSel={key:pk2,level:2};
+      html+='<label class="lab">😈 你決定尺度上限</label><div class="seg level-seg">'
+        +[1,2,3].map(function(lv){
+            return '<button data-picklevel="'+lv+'" class="'+(pickLevelSel.level===lv?"sel":"")+'">'
+              +LEVELS[lv].icon+" "+LEVELS[lv].label
+              +"<small>"+LEVELS[lv].desc+" · 不敢 "+penaltyFor(lv)+" 🍺</small></button>";
+          }).join("")+"</div>"
+        +'<p class="hint">挑一題給 <b style="color:var(--gold)">'+esc(target.name)
+        +"</b>（只能挑尺度上限以內的題），或在最下面自己寫一題：</p>"
         +'<div class="qbank">'
         +bank.map(function(q,ix){
-            if(q[1]!==tch.level)return "";
+            if(q[1]>pickLevelSel.level)return "";
             if(q[2]&&q[2]!==(state.theme||currentTheme))return "";
             var isUsed=used.indexOf(ix)>=0;
-            return '<button data-pickq="'+ix+'" '+(isUsed?"disabled":"")+">"+esc(q[0])
+            return '<button data-pickq="'+ix+'" '+(isUsed?"disabled":"")+">"
+              +LEVELS[q[1]].icon+" "+esc(q[0])
               +(isUsed?' <span class="used-tag">（已用過）</span>':"")+"</button>";
           }).join("")+"</div>"
         +'<label class="lab">✍️ 或自己出題</label>'
@@ -1763,16 +2211,191 @@ function renderPanel(){
     }else if(allDone){
       html+='<p class="hint">這輪結束，等主持人開下一輪 🎡</p>';
     }
+
+  }else if(state.phase==="password"&&state.pw){
+    var pw=state.pw,turnId=pwCurrentId(),turnP=playerById(turnId);
+    html+="<h2>🔢 終極密碼</h2>"
+      +'<div class="big-display">'+pw.low+" ~ "+pw.high+"</div>"
+      +'<p class="hint" style="text-align:center;">爆炸數字藏在範圍裡，猜中的人喝 2 🍺<br>輪到 <b style="color:var(--gold)">'
+      +esc(turnP?turnP.name:"")+(turnId===myId?"（你）":"")+"</b> 猜</p>";
+    if(turnId===myId){
+      html+='<input type="number" id="pwInput" inputmode="numeric" min="'+(pw.low+1)
+        +'" max="'+(pw.high-1)+'" placeholder="輸入 '+(pw.low+1)+" ~ "+(pw.high-1)+' 之間的數字">'
+        +'<button class="btn-red big-btn" id="pwGuessBtn">猜！</button>';
+    }
+    if(pw.history.length){
+      html+='<div class="battle-list">'+pw.history.slice().reverse().map(function(h){
+        var hp=playerById(h.pid);
+        return '<div class="battle-row"><span class="grow">'+esc(hp?hp.name:"")+" 猜 "+h.guess
+          +'</span><span class="res" style="font-size:15px;">'
+          +(h.result==="boom"?"💥 爆炸":h.result==="low"?"⬆️ 太小":"⬇️ 太大")+"</span></div>";
+      }).join("")+"</div>";
+    }
+    if(isHost)html+='<div class="host-tools"><button class="btn-ghost endPartyBtn">結束遊戲回大廳</button></div>';
+  }else if(state.phase==="undercover"&&state.uc){
+    var uc=state.uc;
+    var myWord=role==="host"?(hostUcWords[myId]||""):myUcWord;
+    html+="<h2>🕵️ 誰是臥底</h2>"
+      +'<p class="hint">第 '+uc.round+" 輪 · 場上有 "+uc.spyCount
+      +" 位臥底。描述你的詞但不能直接說出來，投票抓出詞不一樣的人。</p>";
+    if(uc.alive.indexOf(myId)>=0&&myWord){
+      html+='<div class="qcard"><div class="qwho">🤫 你的詞（不要給別人看）</div>'
+        +'<div class="qtext" style="text-align:center;font-size:30px;">'+esc(myWord)+"</div></div>";
+    }
+    html+='<div class="battle-list">'+state.selectedIds.map(function(id){
+      var p=playerById(id),alive=uc.alive.indexOf(id)>=0;
+      var tag=uc.revealed[id]==="spy"?"🕵️ 臥底":uc.revealed[id]==="civ"?"👤 平民":"";
+      var desc=uc.descriptions[id]?esc(uc.descriptions[id]):"";
+      return '<div class="battle-row'+(alive?"":" loser")+'">'+avatarHtml(p,"ava-sm")
+        +'<span class="grow">'+esc(p.name)+(id===myId?"（你）":"")
+        +(alive?"":" 💀 已淘汰")+(tag?" · "+tag:"")
+        +(desc?'<br><small style="color:var(--muted)">「'+desc+"」</small>":"")
+        +"</span></div>";
+    }).join("")+"</div>";
+    if(uc.stage==="describe"){
+      var curId=ucCurrentDescId(),curP=playerById(curId);
+      if(curId===myId){
+        html+='<label class="lab">輪到你描述（不能說出詞本身）</label>'
+          +'<input type="text" id="ucDescInput" maxlength="40" placeholder="用一句話描述你的詞…" autocomplete="off">'
+          +'<button class="btn-gold big-btn" id="ucDescBtn">送出描述</button>';
+      }else{
+        html+='<p class="hint">等 <b style="color:var(--gold)">'+esc(curP?curP.name:"")
+          +"</b> 描述他的詞…</p>";
+      }
+    }else{
+      html+='<label class="lab">🗳️ 投票：誰是臥底？（已投 '+Object.keys(uc.votes).length
+        +"/"+uc.alive.length+"）</label>";
+      if(uc.alive.indexOf(myId)>=0){
+        html+='<div class="loser-pick">'+uc.alive.filter(function(id){
+            return id!==myId&&(!uc.candidates||uc.candidates.indexOf(id)>=0);
+          }).map(function(id){
+            var p=playerById(id);
+            return '<button data-ucvote="'+id+'" class="'+(uc.votes[myId]===id?"sel":"")+'">'
+              +avatarHtml(p,"ava-sm")+esc(p.name)+(uc.votes[myId]===id?" 🗳️":"")+"</button>";
+          }).join("")+"</div>"
+          +'<p class="hint">點選你覺得最可疑的人，全員投完自動開票。</p>';
+      }else{
+        html+='<p class="hint">你已淘汰，看大家投票 🍿</p>';
+      }
+    }
+    if(isHost)html+='<div class="host-tools"><button class="btn-ghost endPartyBtn">結束遊戲回大廳</button></div>';
+  }else if(state.phase==="either"&&state.either){
+    var e2=state.either;
+    html+="<h2>🤔 二選一默契考驗</h2>"
+      +'<p class="hint" style="text-align:center;">第 '+e2.round+" 題 · 同時選邊，少數派喝 1 🍺</p>";
+    if(e2.stage==="vote"){
+      html+='<div class="choose-grid">'
+        +'<button class="btn-red" data-either="a">'+esc(e2.q[0])+"</button>"
+        +'<button class="btn-green" data-either="b">'+esc(e2.q[1])+"</button></div>"
+        +'<p class="hint" style="text-align:center;">已選 '+e2.votedIds.length
+        +"/"+state.selectedIds.length+" 人"
+        +(e2.votedIds.indexOf(myId)>=0?"（你已選，等其他人…）":"")+"</p>";
+    }else{
+      var r=e2.result;
+      var names=function(ids){return ids.map(function(id){
+        var p=playerById(id);return p?esc(p.name):"";}).join("、")||"（沒人）";};
+      html+='<div class="battle-list">'
+        +'<div class="battle-row"><span class="grow">🔴 '+esc(e2.q[0])+"（"+r.aIds.length
+        +' 人）<br><small style="color:var(--muted)">'+names(r.aIds)+"</small></span></div>"
+        +'<div class="battle-row"><span class="grow">🟢 '+esc(e2.q[1])+"（"+r.bIds.length
+        +' 人）<br><small style="color:var(--muted)">'+names(r.bIds)+"</small></span></div></div>";
+      if(isHost){
+        html+='<button class="btn-gold big-btn" id="eitherNextBtn">下一題 →</button>'
+          +'<div class="host-tools"><button class="btn-ghost endPartyBtn">結束遊戲回大廳</button></div>';
+      }else html+='<p class="hint">等主持人出下一題…</p>';
+    }
+  }else if(state.phase==="describe"&&state.desc){
+    var d2=state.desc,describer=playerById(d2.describerId);
+    var remain=Math.max(0,Math.ceil((d2.endsAt-Date.now())/1000));
+    html+="<h2>🗣️ 你說我猜</h2>"
+      +'<p class="hint" style="text-align:center;"><b style="color:var(--gold)">'
+      +esc(describer?describer.name:"")+"</b> 描述、大家搶答"
+      +(d2.solvedBy||d2.revealed?"":" · 剩下約 "+remain+" 秒")+"</p>";
+    if(d2.describerId===myId&&!d2.revealed){
+      var dw=role==="host"?hostDescWord:myDescWord;
+      html+='<div class="qcard"><div class="qwho">🤫 你要描述的詞（不能直接說出來）</div>'
+        +'<div class="qtext" style="text-align:center;font-size:30px;">'+esc(dw)+"</div></div>"
+        +'<p class="hint">用講的描述給大家聽，他們在手機上輸入答案搶答。</p>';
+    }else if(!d2.solvedBy&&!d2.revealed&&state.selectedIds.indexOf(myId)>=0){
+      html+='<input type="text" id="descGuessInput" maxlength="20" placeholder="輸入你猜的詞…" autocomplete="off">'
+        +'<button class="btn-gold big-btn" id="descGuessBtn">搶答！</button>';
+    }
+    if(d2.revealed){
+      html+='<div class="qcard"><div class="qtext" style="text-align:center;">答案：'
+        +esc(d2.revealed)+"</div></div>";
+      if(isHost){
+        html+='<button class="btn-gold big-btn" id="descNextBtn">換下一位描述 →</button>'
+          +'<div class="host-tools"><button class="btn-ghost endPartyBtn">結束遊戲回大廳</button></div>';
+      }else html+='<p class="hint">等主持人換下一位…</p>';
+    }
+    if(d2.guesses.length){
+      html+='<div class="battle-list">'+d2.guesses.slice().reverse().map(function(g){
+        var gp=playerById(g.pid);
+        return '<div class="battle-row"><span class="grow">'+esc(gp?gp.name:"")
+          +" 猜「"+esc(g.text)+'」</span><span class="res" style="font-size:15px;">'
+          +(g.ok?"✅ 猜中":"❌")+"</span></div>";
+      }).join("")+"</div>";
+    }
+  }else if(state.phase==="king"&&state.king){
+    var k2=state.king,kingP=playerById(k2.kingId);
+    html+="<h2>👑 國王遊戲</h2>"
+      +'<p class="hint" style="text-align:center;">國王是 <b style="color:var(--gold)">'
+      +esc(kingP?kingP.name:"")+"</b>"
+      +(k2.kingId===myId?"（就是你！）":"")+"</p>";
+    if(k2.kingId!==myId&&myKingNum&&!k2.reveal){
+      html+='<div class="qcard"><div class="qwho">🤫 你的號碼（不要給國王看）</div>'
+        +'<div class="qtext" style="text-align:center;font-size:34px;">'+myKingNum+" 號</div></div>";
+    }
+    if(!k2.command){
+      if(k2.kingId===myId){
+        html+='<label class="lab">👑 國王下令：指定一個號碼</label><div class="seg">'
+          +Array.from({length:k2.maxNum},function(_,i){return i+1;}).map(function(n){
+              return '<button data-kingnum="'+n+'" class="'+(kingSel.num===n?"sel":"")+'">'+n+" 號</button>";
+            }).join("")+"</div>"
+          +'<label class="lab">罰酒幾杯？</label><div class="seg">'
+          +[1,2,3].map(function(n){
+              return '<button data-kingdrinks="'+n+'" class="'+(kingSel.drinks===n?"sel":"")+'">'+n+" 🍺</button>";
+            }).join("")+"</div>"
+          +'<input type="text" id="kingCmdInput" maxlength="60" placeholder="命令內容，例如：跟旁邊的人乾杯" autocomplete="off">'
+          +'<button class="btn-red big-btn" id="kingCmdBtn">下令！</button>';
+      }else{
+        html+='<p class="hint" style="text-align:center;">等國王下令…自求多福 🙏</p>';
+      }
+    }else{
+      html+='<div class="qcard"><div class="qwho">👑 國王命令</div>'
+        +'<div class="qtext" style="text-align:center;">'+k2.targetNum+" 號：「"
+        +esc(k2.command)+"」罰酒 "+k2.drinks+" 🍺</div></div>"
+        +'<div class="battle-list">'+Object.keys(k2.reveal).map(function(id){
+            var p=playerById(id);
+            return '<div class="battle-row'+(k2.reveal[id]===k2.targetNum?" loser":"")+'">'
+              +avatarHtml(p,"ava-sm")+'<span class="grow">'+esc(p.name)
+              +(id===myId?"（你）":"")+'</span><span class="res" style="font-size:15px;">'
+              +k2.reveal[id]+" 號"+(k2.reveal[id]===k2.targetNum?" 💀":"")+"</span></div>";
+          }).join("")+"</div>";
+      if(isHost){
+        html+='<button class="btn-gold big-btn" id="kingNextBtn">再抽一位國王 →</button>'
+          +'<div class="host-tools"><button class="btn-ghost endPartyBtn">結束遊戲回大廳</button></div>';
+      }else html+='<p class="hint">等主持人抽下一位國王…</p>';
+    }
+  }else if(state.phase==="partyResult"&&state.partyResult){
+    var pr=state.partyResult;
+    html+="<h2>"+esc(pr.title)+"</h2>"
+      +pr.lines.map(function(l){return '<p class="hint" style="text-align:center;font-size:16px;">'+esc(l)+"</p>";}).join("");
+    if(isHost){
+      html+='<button class="btn-gold big-btn" id="partyNextBtn">🎡 回大廳，下一輪</button>';
+    }else html+='<p class="hint">等主持人開下一輪…</p>';
   }
   el.innerHTML=html;
   /* ===== 綁定事件 ===== */
   var spin=$("spinBtn");if(spin)spin.onclick=hostSpin;
-  var addD=$("addDemoBtn");if(addD)addD.onclick=hostAddDemo;
-  var ch2=$("cheersBtn");if(ch2)ch2.onclick=hostCheers;
-  var rd=$("resetDrinksBtn");if(rd)rd.onclick=function(){
-    state.players.forEach(function(p){p.drinks=0;p.points=0;p.streak=0;});
-    broadcast();render();toast("記錄歸零，重新開始 🎉");
-  };
+  document.querySelectorAll(".addDemoBtn").forEach(function(b){b.onclick=hostAddDemo;});
+  document.querySelectorAll(".cheersBtn").forEach(function(b){b.onclick=hostCheers;});
+  document.querySelectorAll(".resetDrinksBtn").forEach(function(b){
+    b.onclick=function(){
+      state.players.forEach(function(p){p.drinks=0;p.points=0;p.streak=0;});
+      broadcast();render();toast("記錄歸零，重新開始 🎉");
+    };
+  });
   document.querySelectorAll("[data-count]").forEach(function(b){
     b.onclick=function(){
       var v=b.getAttribute("data-count");
@@ -1790,11 +2413,10 @@ function renderPanel(){
   document.querySelectorAll("[data-mode]").forEach(function(b){
     b.onclick=function(){hostMode=b.getAttribute("data-mode");syncSettings();renderPanel();};
   });
-  document.querySelectorAll("[data-maxlevel]").forEach(function(b){
-    b.onclick=function(){
-      hostMaxLevel=parseInt(b.getAttribute("data-maxlevel"),10);syncSettings();renderPanel();
-    };
+  document.querySelectorAll("[data-gametype]").forEach(function(b){
+    b.onclick=function(){hostGameType=b.getAttribute("data-gametype");syncSettings();renderPanel();};
   });
+  var spb=$("startPartyBtn");if(spb)spb.onclick=hostStartParty;
   document.querySelectorAll("[data-qmode]").forEach(function(b){
     b.onclick=function(){hostQuestionMode=b.getAttribute("data-qmode");syncSettings();renderPanel();};
   });
@@ -1854,25 +2476,24 @@ function renderPanel(){
   document.querySelectorAll("[data-choosetype]").forEach(function(b){
     b.onclick=function(){chooseSel.type=b.getAttribute("data-choosetype");renderPanel();};
   });
-  document.querySelectorAll("[data-chooselevel]").forEach(function(b){
+  document.querySelectorAll("[data-picklevel]").forEach(function(b){
     b.onclick=function(){
-      chooseSel.level=parseInt(b.getAttribute("data-chooselevel"),10);renderPanel();
+      pickLevelSel.level=parseInt(b.getAttribute("data-picklevel"),10);renderPanel();
     };
   });
   var cc=$("confirmChooseBtn");
   if(cc)cc.onclick=function(){
-    sendAction({type:"choose",value:chooseSel.type,level:chooseSel.level});
+    sendAction({type:"choose",value:chooseSel.type});
   };
   document.querySelectorAll("[data-hostchoose]").forEach(function(b){
     b.onclick=function(){
       handleAction(b.getAttribute("data-hostchoose"),{type:"choose",
-        value:Math.random()<0.5?"truth":"dare",
-        level:1+Math.floor(Math.random()*state.maxLevel)});
+        value:Math.random()<0.5?"truth":"dare"});
     };
   });
   document.querySelectorAll("[data-pickq]").forEach(function(b){
     b.onclick=function(){
-      sendAction({type:"pickQuestion",target:state.pickQueue[0],
+      sendAction({type:"pickQuestion",target:state.pickQueue[0],level:pickLevelSel.level,
         index:parseInt(b.getAttribute("data-pickq"),10)});
     };
   });
@@ -1880,16 +2501,17 @@ function renderPanel(){
   if(cq)cq.onclick=function(){
     var txt=$("customQ").value.trim();
     if(!txt){toast("先寫題目再送出 ✍️");return;}
-    sendAction({type:"pickQuestion",target:state.pickQueue[0],customText:txt});
+    sendAction({type:"pickQuestion",target:state.pickQueue[0],level:pickLevelSel.level,customText:txt});
   };
   var hrq=$("hostRandomQBtn");
   if(hrq)hrq.onclick=function(){
     var target=state.pickQueue[0],ch=state.choices[target],bank=bankOf(ch.type);
+    var cap=1+Math.floor(Math.random()*3);
     var opts=questionPool(ch.type).filter(function(ix){
-      return bank[ix][1]===ch.level&&usedOf(ch.type).indexOf(ix)<0;
+      return bank[ix][1]<=cap&&usedOf(ch.type).indexOf(ix)<0;
     });
     if(opts.length){
-      handleAction(myId,{type:"pickQuestion",target:target,
+      handleAction(myId,{type:"pickQuestion",target:target,level:cap,
         index:opts[Math.floor(Math.random()*opts.length)]});
     }
   };
@@ -1902,6 +2524,46 @@ function renderPanel(){
   document.querySelectorAll("[data-swap]").forEach(function(b){
     b.onclick=function(){sendAction({type:"swap"});};
   });
+  var pwBtn=$("pwGuessBtn");
+  if(pwBtn)pwBtn.onclick=function(){
+    var v=parseInt($("pwInput").value,10);
+    if(isNaN(v)){toast("先輸入數字 🔢");return;}
+    sendAction({type:"pwGuess",value:v});
+  };
+  var ucBtn=$("ucDescBtn");
+  if(ucBtn)ucBtn.onclick=function(){
+    var t=$("ucDescInput").value.trim();
+    if(!t){toast("先寫描述再送出 🕵️");return;}
+    sendAction({type:"ucDescribe",text:t});
+  };
+  document.querySelectorAll("[data-ucvote]").forEach(function(b){
+    b.onclick=function(){sendAction({type:"ucVote",target:b.getAttribute("data-ucvote")});};
+  });
+  document.querySelectorAll("[data-either]").forEach(function(b){
+    b.onclick=function(){sendAction({type:"eitherVote",value:b.getAttribute("data-either")});};
+  });
+  var dgBtn=$("descGuessBtn");
+  if(dgBtn)dgBtn.onclick=function(){
+    var t=$("descGuessInput").value.trim();
+    if(!t){toast("先輸入猜測 🗣️");return;}
+    sendAction({type:"descGuess",text:t});
+  };
+  document.querySelectorAll("[data-kingnum]").forEach(function(b){
+    b.onclick=function(){kingSel.num=parseInt(b.getAttribute("data-kingnum"),10);renderPanel();};
+  });
+  document.querySelectorAll("[data-kingdrinks]").forEach(function(b){
+    b.onclick=function(){kingSel.drinks=parseInt(b.getAttribute("data-kingdrinks"),10);renderPanel();};
+  });
+  var kcBtn=$("kingCmdBtn");
+  if(kcBtn)kcBtn.onclick=function(){
+    sendAction({type:"kingCommand",targetNum:kingSel.num,drinks:kingSel.drinks,
+      text:$("kingCmdInput").value.trim()});
+  };
+  document.querySelectorAll(".endPartyBtn").forEach(function(b){b.onclick=hostNextRound;});
+  var pnBtn=$("partyNextBtn");if(pnBtn)pnBtn.onclick=hostNextRound;
+  var enBtn=$("eitherNextBtn");if(enBtn)enBtn.onclick=hostEitherNext;
+  var dnBtn=$("descNextBtn");if(dnBtn)dnBtn.onclick=hostDescNext;
+  var knBtn=$("kingNextBtn");if(knBtn)knBtn.onclick=startKingRound;
   var nr=$("nextRoundBtn");if(nr)nr.onclick=hostNextRound;
   var sk=$("skipRoundBtn");if(sk)sk.onclick=hostNextRound;
 }
