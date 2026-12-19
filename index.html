@@ -682,7 +682,7 @@ var GAME_TYPES = {
   draw:{label:"你畫我猜",emoji:"🎨",desc:"一人畫圖、大家搶答"},
   elim:{label:"命運淘汰賽",emoji:"🎡",desc:"轉盤逐一淘汰，最後贏家誕生"},
   avg:{label:"平均數淘汰賽",emoji:"🎯",desc:"猜平均數×0.8，離最遠淘汰"},
-  liar:{label:"吹牛大王",emoji:"🎲",desc:"擲骰喊價，抓吹牛的人"},
+  liar:{label:"吹牛大王",emoji:"🎲",desc:"擲骰喊價，抓吹牛的人（可選 1 是否為萬用牌）"},
   rps:{label:"猜拳",emoji:"✊✌️✋",desc:"各自出拳，輸的那邊受罰"},
   color:{label:"抽顏色卡",emoji:"🎨",desc:"同色人數較少的那組輸"},
   dice:{label:"擲骰子比大小",emoji:"🎲",desc:"各擲一顆，點數最小的輸"},
@@ -811,7 +811,7 @@ var demoMode = false;
 var lastSpinNonce = 0, wheelSig = "", toastTimer = null, lastVibeKey = "";
 /* 主持人本機設定（同步進 state 給大家看） */
 var hostPickCount = 3, hostCustomCount = 4, hostMode = "rps";
-var hostQuestionMode = "picker", hostGameType = "td", hostSevenBase = 7, hostLiarDicePer = 5;
+var hostQuestionMode = "picker", hostGameType = "td", hostSevenBase = 7, hostLiarDicePer = 5, hostLiarWild = false;
 var hostPenaltyTd = true; /* 輸家玩真心話大冒險開關 */
 var hostPartCount = "all", hostDesignated = {}; /* 參加人數與指定必參加 */
 var hostPendingParticipants = null;
@@ -1788,7 +1788,7 @@ function liarRoll(starterId){
   li.bid=null;li.stage="bid";li.revealed=null;
   li.turn=li.order.indexOf(starterId);
   if(li.turn<0)li.turn=0;
-  state.message="吹牛大王第 "+li.round+" 局：每人 "+li.diceCount[li.alive[0]]+" 顆骰子搖好了（1 不是萬用牌），"
+  state.message="吹牛大王第 "+li.round+" 局：每人 "+li.diceCount[li.alive[0]]+" 顆骰子搖好了（1 "+(li.wild?"是":"不是")+"萬用牌），"
     +playerById(liarCurrentId()).name+" 先喊 🎲";
   broadcast();render();demoAuto();
 }
@@ -1825,7 +1825,7 @@ function handleLiar(pid,msg){
     var bid=li.bid,count=0;
     li.alive.forEach(function(id){
       (hostLiarDice[id]||[]).forEach(function(d){
-        if(d===bid.face)count++;
+        if(d===bid.face||(li.wild&&bid.face!==1&&d===1))count++;
       });
     });
     var bidderWins=count>=bid.qty;
@@ -2093,7 +2093,7 @@ function startGameWith(participants){
   }else if(hostGameType==="liar"){
     if(act.length<2){toast("吹牛大王至少要 2 個人 🎲");return;}
     var dc={};state.selectedIds.forEach(function(id){dc[id]=hostLiarDicePer;});
-    state.liar={alive:state.selectedIds.slice(),diceCount:dc,
+    state.liar={alive:state.selectedIds.slice(),diceCount:dc,wild:hostLiarWild,
       order:shuffle(state.selectedIds),turn:0,bid:null,stage:"bid",
       revealed:null,lastResult:null,round:1};
     state.phase="liar";
@@ -2669,7 +2669,12 @@ function renderPanel(){
           +[3,4,5,6,7,8].map(function(n){
               return '<button data-liardice="'+n+'" class="'+(hostLiarDicePer===n?"sel":"")+'">'+n+" 顆</button>";
             }).join("")+"</div>"
-          +'<p class="hint">骰子數量整場固定，不會減少。1 不是萬用牌，任何人隨時可以開牌。</p>';
+          +'<label class="lab" style="margin-top:12px;">1 是不是萬用牌？</label><div class="seg seg-2">'
+          +'<button data-liarwild="1" class="'+(hostLiarWild?"sel":"")+'">🃏 1 是萬用牌</button>'
+          +'<button data-liarwild="0" class="'+(!hostLiarWild?"sel":"")+'">1 不是萬用牌</button></div>'
+          +'<p class="hint">骰子數量整場固定，不會減少。'
+          +(hostLiarWild?"1 可以當任何點數（喊 1 時只算 1）":"1 就是 1，不當其他點數")
+          +"，任何人隨時可以開牌。</p>";
       }
       if(hostGameType==="td"){
         html+='<label class="lab" style="margin-top:14px;">一次轉幾個人？</label><div class="seg seg-5">'
@@ -2713,10 +2718,12 @@ function renderPanel(){
           :'<p class="hint">'+(hostPenaltyTd
               ?"每場遊戲最輸的人（多輸家時每個人）除了喝酒，還要選真心話／大冒險。"
               :"輸家只喝酒，不玩真心話大冒險。")+"</p>")
-        +'<label class="lab" style="margin-top:12px;">出題方式</label><div class="seg seg-2">'
-        +'<button data-qmode="picker" class="'+(hostQuestionMode==="picker"?"sel":"")+'">😈 上一輪輸家出題</button>'
-        +'<button data-qmode="random" class="'+(hostQuestionMode==="random"?"sel":"")+'">🎲 隨機抽題</button></div>'
-        +'<p class="hint">題目尺度（普通／保護／限制）由出題官決定，輸家只選真心話／大冒險。沒有上一輪輸家時會隨機抽題。</p>';
+        +((hostPenaltyTd||hostGameType==="td")
+          ?'<label class="lab" style="margin-top:12px;">出題方式</label><div class="seg seg-2">'
+          +'<button data-qmode="picker" class="'+(hostQuestionMode==="picker"?"sel":"")+'">😈 上一輪輸家出題</button>'
+          +'<button data-qmode="random" class="'+(hostQuestionMode==="random"?"sel":"")+'">🎲 隨機抽題</button></div>'
+          +'<p class="hint">題目尺度（普通／保護／限制）由出題官決定，輸家只選真心話／大冒險。沒有上一輪輸家時會隨機抽題。</p>'
+          :"");
       if(hostGameType==="td"){
         html+='<button class="btn-red big-btn" id="spinBtn">🎡 開始轉盤</button>';
       }else{
@@ -3335,7 +3342,7 @@ function renderPanel(){
     var li=state.liar,liTurn=liarCurrentId(),liP=playerById(liTurn);
     html+="<h2>🎲 吹牛大王</h2>"
       +'<p class="hint" style="text-align:center;">第 '+li.round
-      +" 局 · 每人 "+li.diceCount[li.alive[0]]+" 顆骰子 · 1 不是萬用牌 · 任何人隨時可開牌，輸的人喝 2 🍺</p>";
+      +" 局 · 每人 "+li.diceCount[li.alive[0]]+" 顆骰子 · 1 "+(li.wild?"是":"不是")+"萬用牌 · 任何人隨時可開牌，輸的人喝 2 🍺</p>";
     if(li.alive.indexOf(myId)>=0){
       var myDice=role==="host"?(hostLiarDice[myId]||[]):myLiarDice;
       html+='<div class="qcard"><div class="qwho">🤫 你的骰子（不要給別人看）</div>'
@@ -3453,6 +3460,9 @@ function renderPanel(){
     b.onclick=function(){hostGameType=b.getAttribute("data-gametype");syncSettings();renderPanel();};
   });
   var spb=$("startPartyBtn");if(spb)spb.onclick=hostStartParty;
+  document.querySelectorAll("[data-liarwild]").forEach(function(b){
+    b.onclick=function(){hostLiarWild=b.getAttribute("data-liarwild")==="1";renderPanel();};
+  });
   document.querySelectorAll("[data-penalty]").forEach(function(b){
     b.onclick=function(){hostPenaltyTd=b.getAttribute("data-penalty")==="1";
       syncSettings();renderPanel();};
