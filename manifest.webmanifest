@@ -1,0 +1,19 @@
+{
+  "name": "真心話大冒險連線版",
+  "short_name": "真心話大冒險",
+  "description": "朋友聚會多人連線真心話大冒險，依節日自動切換主題",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1b1035",
+  "theme_color": "#1b1035",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="110" fill="#1b1035"/>
+<path d="M256 256 L256.0 71.0 A185 185 0 0 1 416.2 163.5 Z" fill="#d7263d"/><path d="M256 256 L416.2 163.5 A185 185 0 0 1 416.2 348.5 Z" fill="#f2b33d"/><path d="M256 256 L416.2 348.5 A185 185 0 0 1 256.0 441.0 Z" fill="#1f7a4d"/><path d="M256 256 L256.0 441.0 A185 185 0 0 1 95.8 348.5 Z" fill="#4361ee"/><path d="M256 256 L95.8 348.5 A185 185 0 0 1 95.8 163.5 Z" fill="#ef476f"/><path d="M256 256 L95.8 163.5 A185 185 0 0 1 256.0 71.0 Z" fill="#2a9d8f"/>
+<circle cx="256" cy="256" r="185" fill="none" stroke="#ffb703" stroke-width="14"/>
+<circle cx="256" cy="256" r="92" fill="#fdf6e3" stroke="#7a4a12" stroke-width="8"/>
+<text x="256" y="262" font-size="105" text-anchor="middle" dominant-baseline="middle">🎉</text>
+</svg>
