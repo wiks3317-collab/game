@@ -2514,6 +2514,7 @@ function renderPanel(){
           +'<button id="customPlus" aria-label="增加人數">＋</button></div>'
           +'<p class="hint" style="text-align:center;">目前房間 '+actN+' 人，自定義人數超過就以全部人計算。</p>';
       }
+      if(hostPickCount!==1){
       html+='<label class="lab" style="margin-top:8px;">多人決勝方式</label>';
       ["簡單","中等","團隊"].forEach(function(diff){
         html+='<div class="mode-group">'+(diff==="簡單"?"🟢 簡單":diff==="中等"?"🟡 中等":"🔴 團隊協力")+"</div>"
@@ -2524,6 +2525,9 @@ function renderPanel(){
                 +m.emoji+" "+m.label+"<small>"+m.desc+"</small></button>";
             }).join("")+"</div>";
       });
+      }else{
+        html+='<p class="hint" style="margin-top:8px;">轉 1 人不用決勝，被轉到的人直接選真心話／大冒險。</p>';
+      }
       html+='<label class="lab" style="margin-top:16px;">出題方式</label><div class="seg" id="qmodeSeg">'
         +'<button data-qmode="picker" class="'+(hostQuestionMode==="picker"?"sel":"")+'">😈 上一輪輸家出題</button>'
         +'<button data-qmode="random" class="'+(hostQuestionMode==="random"?"sel":"")+'">🎲 隨機抽題</button></div>'
