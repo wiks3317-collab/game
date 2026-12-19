@@ -681,7 +681,7 @@ function sanitizePlayer(p){
 }
 function avatarHtml(p,cls){
   var av=safeAvatar(p.avatar),col=safeColor(p.color);
-  if(av) return '<span class="'+cls+'" style="background:'+col+'"><img src="'+av+'" alt=""></span>';
+  if(av) return '<span class="'+cls+'" style="background:'+col+'"><img src='+av+' alt=""></span>';
   return '<span class="'+cls+'" style="background:'+col+'">'+esc(String(p.emoji||"🎉").slice(0,4))+'</span>';
 }
 function levelBadge(level){
@@ -759,7 +759,7 @@ var buildEmojiPick;
       var ctx=c.getContext("2d"),s=Math.min(img.width,img.height);
       ctx.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,size,size);
       myAvatar=c.toDataURL("image/jpeg",0.82);
-      $("avatarPreview").innerHTML='<img src="'+myAvatar+'" alt="我的大頭貼">';
+      $("avatarPreview").innerHTML='<img src='+myAvatar+' alt="我的大頭貼">';
       box.querySelectorAll("button").forEach(function(x){x.classList.remove("sel");});
       URL.revokeObjectURL(url);toast("大頭貼好了 📷");
     };
@@ -1348,7 +1348,7 @@ function buildWheel(){
       var avaR=n>8?20:26,av=safeAvatar(p.avatar);
       if(av){
         html+='<clipPath id="clip'+i+'"><circle cx="'+ap[0].toFixed(1)+'" cy="'+ap[1].toFixed(1)+'" r="'+avaR+'"/></clipPath>'
-          +'<image href="'+av+'" x="'+(ap[0]-avaR).toFixed(1)+'" y="'+(ap[1]-avaR).toFixed(1)+'" width="'+avaR*2+'" height="'+avaR*2+'" clip-path="url(#clip'+i+')" preserveAspectRatio="xMidYMid slice"/>'
+          +'<image href='+av+' x="'+(ap[0]-avaR).toFixed(1)+'" y="'+(ap[1]-avaR).toFixed(1)+'" width="'+avaR*2+'" height="'+avaR*2+'" clip-path="url(#clip'+i+')" preserveAspectRatio="xMidYMid slice"/>'
           +'<circle cx="'+ap[0].toFixed(1)+'" cy="'+ap[1].toFixed(1)+'" r="'+avaR+'" fill="none" stroke="#fff" stroke-width="3"/>';
       }else{
         html+='<circle cx="'+ap[0].toFixed(1)+'" cy="'+ap[1].toFixed(1)+'" r="'+avaR+'" fill="rgba(255,255,255,.92)"/>'
@@ -1533,7 +1533,7 @@ function renderPanel(){
     }else if(state.mode==="color"){
       if(iAmIn&&myPick===undefined){
         html+='<div class="colorcard" style="background:repeating-linear-gradient(45deg,#7a4a12 0 14px,#96600f 14px 28px);">🎁</div>'
-          +'<button class="btn-gold big-btn" id="drawBtn">抽一張顏色卡</button>';
+          +'<button class="btn-gold big-btn draw-btn">抽一張顏色卡</button>';
       }else if(iAmIn){
         var c=COLOR_CARDS.filter(function(x){return x.key===myPick;})[0];
         html+='<div class="colorcard" style="background:'+c.bg+';">🎄</div>'
@@ -1542,7 +1542,7 @@ function renderPanel(){
     }else if(state.mode==="dice"){
       if(iAmIn&&myPick===undefined){
         html+='<div class="big-display">🎲</div>'
-          +'<button class="btn-gold big-btn" id="drawBtn">擲骰子</button>';
+          +'<button class="btn-gold big-btn draw-btn">擲骰子</button>';
       }else if(iAmIn){
         html+='<div class="big-display">'+DICE_FACES[myPick]+"</div>"
           +'<p class="hint" style="text-align:center;">你擲到 <b style="color:var(--gold)">'+myPick+" 點</b>，等其他人擲完揭曉…</p>";
@@ -1550,7 +1550,7 @@ function renderPanel(){
     }else if(state.mode==="poker"){
       if(iAmIn&&myPick===undefined){
         html+='<div class="playing-card"><div class="pc-rank">?</div><div class="pc-suit">🎄</div></div>'
-          +'<button class="btn-gold big-btn" id="drawBtn">抽一張撲克牌</button>';
+          +'<button class="btn-gold big-btn draw-btn">抽一張撲克牌</button>';
       }else if(iAmIn){
         var redSuit=myPick.suit===1||myPick.suit===2;
         var rankTxt=myPick.rank===14?"A":myPick.rank===13?"K":myPick.rank===12?"Q":myPick.rank===11?"J":String(myPick.rank);
@@ -1795,7 +1795,7 @@ function renderPanel(){
   document.querySelectorAll("[data-rps]").forEach(function(b){
     b.onclick=function(){sendAction({type:"pick",value:b.getAttribute("data-rps")});};
   });
-  var draw=$("drawBtn");if(draw)draw.onclick=function(){sendAction({type:"pick"});};
+  var draw=document.querySelector(".draw-btn");if(draw)draw.onclick=function(){sendAction({type:"pick"});};
   var pad=$("reactionPad");
   if(pad)pad.onclick=function(){
     var ms=Date.now()-reactionLocal.goAt;
