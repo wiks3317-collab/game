@@ -103,6 +103,10 @@
   .roomcode{background:rgba(0,0,0,.35);border:1.5px dashed var(--gold);border-radius:14px;padding:8px 16px;font-size:15px;}
   .roomcode b{font-size:24px;letter-spacing:.22em;color:var(--gold);}
   .roombar button{min-height:44px;padding:9px 14px;font-size:14px;}
+  .qr-panel{display:none;text-align:center;margin:0 auto 14px;}
+  .qr-panel.show{display:block;}
+  .qr-box{display:inline-block;background:#fff;padding:14px;border-radius:16px;line-height:0;}
+  .qr-box img,.qr-box canvas,.qr-box table{margin:0 auto;}
   .status{text-align:center;font-size:15px;color:var(--muted);min-height:24px;line-height:1.6;padding:0 6px;}
   .status b{color:var(--gold);}
   .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:10px;}
@@ -262,7 +266,7 @@
       <div class="panel">
         <h2><span id="joinEmoji">🎉</span> 加入朋友的房間</h2>
         <p class="hint" style="margin:0;">輸入主持人給你的 6 碼房間碼，用你自己的手機一起玩。</p>
-        <input type="text" id="roomInput" class="code-input" maxlength="6" placeholder="房間碼" autocomplete="off" autocapitalize="characters">
+        <input type="text" id="roomInput" class="code-input" maxlength="6" inputmode="numeric" pattern="[0-9]*" placeholder="6 位數字房間碼" autocomplete="off">
         <button class="btn-green big-btn" id="joinBtn" style="margin-top:auto;">加入房間</button>
       </div>
     </div>
@@ -283,7 +287,12 @@
       <div class="roomcode" id="roomCodeBox">房間碼 <b id="roomCodeText">------</b></div>
       <button class="btn-ghost" id="copyCodeBtn">複製房間碼</button>
       <button class="btn-ghost" id="shareBtn">📤 分享邀請連結</button>
+      <button class="btn-ghost" id="qrBtn" aria-expanded="false" aria-controls="qrPanel">📷 QR Code</button>
       <button class="btn-ghost" id="leaveBtn">離開</button>
+    </div>
+    <div class="qr-panel" id="qrPanel">
+      <div class="qr-box" id="qrBox"></div>
+      <p class="hint" style="margin-top:8px;">朋友用相機掃這個 QR Code 就能加入，房間碼會自動填好 📷</p>
     </div>
     <div class="status" id="statusLine"></div>
     <div class="layout">
@@ -897,8 +906,8 @@ var buildEmojiPick;
 /* 分享連結帶 ?room=XXXXXX 時自動填入房間碼 */
 (function(){
   try{
-    var m=location.search.match(/[?&]room=([A-Za-z0-9]{6})/);
-    if(m)$("roomInput").value=m[1].toUpperCase();
+    var m=location.search.match(/[?&]room=(\d{6})/);
+    if(m)$("roomInput").value=m[1];
   }catch(e){}
 })();
 function readProfile(){
@@ -925,8 +934,8 @@ function uniqueDemoName(name){
 
 /* ============ 連線（PeerJS 點對點，主持人裝置當主機） ============ */
 function genCode(){
-  var chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789",s="";
-  for(var i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];
+  var s="";
+  for(var i=0;i<6;i++)s+=Math.floor(Math.random()*10);
   return s;
 }
 function enterGame(){
@@ -967,8 +976,8 @@ $("demoBtn").onclick=function(){
 };
 $("joinBtn").onclick=function(){
   if(!readProfile())return;
-  var code=$("roomInput").value.trim().toUpperCase();
-  if(code.length!==6){showErr("房間碼是 6 碼，跟主持人確認一下喔。");return;}
+  var code=$("roomInput").value.trim();
+  if(!/^\d{6}$/.test(code)){showErr("房間碼是 6 位數字，跟主持人確認一下喔。");return;}
   if(typeof Peer==="undefined"){showErr("連線元件載入失敗，請檢查網路後重新整理。");return;}
   var btn=$("joinBtn");btn.disabled=true;btn.textContent="連線中…";
   peer=new Peer({debug:0});
@@ -1103,6 +1112,38 @@ $("shareBtn").onclick=function(){
       function(){toast(url);});
   }else toast(url);
 };
+var qrLibPromise=null,qrForCode="";
+function loadQrLib(){
+  if(window.QRCode)return Promise.resolve();
+  if(qrLibPromise)return qrLibPromise;
+  qrLibPromise=new Promise(function(resolve,reject){
+    var sc=document.createElement("script");
+    sc.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+    sc.integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU";
+    sc.crossOrigin="anonymous";
+    sc.onload=function(){resolve();};
+    sc.onerror=function(){qrLibPromise=null;reject(new Error("qr lib load failed"));};
+    document.head.appendChild(sc);
+  });
+  return qrLibPromise;
+}
+$("qrBtn").onclick=function(){
+  var panel=$("qrPanel"),btn=$("qrBtn");
+  var opening=!panel.classList.contains("show");
+  panel.classList.toggle("show",opening);
+  btn.setAttribute("aria-expanded",opening?"true":"false");
+  if(!opening)return;
+  var url=inviteUrl();
+  if(qrForCode===url)return;
+  loadQrLib().then(function(){
+    $("qrBox").innerHTML="";
+    new QRCode($("qrBox"),{text:url,width:220,height:220,
+      correctLevel:QRCode.CorrectLevel.M});
+    qrForCode=url;
+  }).catch(function(){
+    toast("QR Code 載入失敗，先用分享邀請連結吧 📤",4000);
+  });
+};
 $("copyCodeBtn").onclick=function(){
   var code=state?state.roomCode:"";
   if(navigator.clipboard&&navigator.clipboard.writeText){
@@ -1114,6 +1155,8 @@ $("leaveBtn").onclick=function(){
   try{if(peer)peer.destroy();}catch(e){}
   peer=null;hostConn=null;conns={};connPlayer={};state=null;role=null;demoMode=false;
   wheelSig="";lastSpinNonce=0;
+  $("qrPanel").classList.remove("show");
+  $("qrBtn").setAttribute("aria-expanded","false");
   $("game").style.display="none";$("entry").style.display="grid";
   window.scrollTo(0,0);
 };
@@ -2077,6 +2120,7 @@ function render(){
   $("roomCodeBox").firstChild.textContent=demoMode?"試玩模式 ":"房間碼 ";
   $("copyCodeBtn").style.display=demoMode?"none":"";
   $("shareBtn").style.display=demoMode?"none":"";
+  $("qrBtn").style.display=demoMode?"none":"";
   $("statusLine").innerHTML="<b>第 "+state.round+" 輪</b> · "+esc(state.message||"");
   buildWheel();
   var showSel=["battle","battleResult","choose","pickQuestion","card","password","undercover","either","describe","king","seven","idiom","quiz","draw","partyResult"].indexOf(state.phase)>=0;
