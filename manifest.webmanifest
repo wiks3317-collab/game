@@ -1,7 +1,7 @@
 {
-  "name": "真心話大冒險連線版",
-  "short_name": "真心話大冒險",
-  "description": "朋友聚會多人連線真心話大冒險，依節日自動切換主題",
+  "name": "派對遊戲大集合",
+  "short_name": "派對遊戲",
+  "description": "朋友聚會多人連線派對遊戲集合，依節日自動切換主題",
   "lang": "zh-Hant",
   "start_url": "./",
   "scope": "./",
