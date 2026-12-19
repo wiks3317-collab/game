@@ -778,7 +778,7 @@ var demoMode = false;
 var lastSpinNonce = 0, wheelSig = "", toastTimer = null, lastVibeKey = "";
 /* 主持人本機設定（同步進 state 給大家看） */
 var hostPickCount = 3, hostCustomCount = 4, hostMode = "rps";
-var hostQuestionMode = "picker", hostGameType = "td", hostSevenBase = 7;
+var hostQuestionMode = "picker", hostGameType = "td", hostSevenBase = 7, hostLiarDicePer = 5;
 /* 本機互動暫存（不進 state） */
 var chooseSel = {key:"",type:"truth"};
 var pickLevelSel = {key:"",level:2}; /* 出題官本機選的尺度上限 */
@@ -1739,7 +1739,7 @@ function liarRoll(starterId){
   li.bid=null;li.stage="bid";li.revealed=null;
   li.turn=li.order.indexOf(starterId);
   if(li.turn<0)li.turn=0;
-  state.message="吹牛大王第 "+li.round+" 局：每人搖好骰子（1 是萬用牌），"
+  state.message="吹牛大王第 "+li.round+" 局：每人 "+li.diceCount[li.alive[0]]+" 顆骰子搖好了（1 不是萬用牌），"
     +playerById(liarCurrentId()).name+" 先喊 🎲";
   broadcast();render();demoAuto();
 }
@@ -1759,22 +1759,24 @@ function liarTotalDice(){
   return li.alive.reduce(function(a,id){return a+li.diceCount[id];},0);
 }
 function handleLiar(pid,msg){
-  var li=state.liar;if(!li||li.stage!=="bid"||liarCurrentId()!==pid)return;
+  var li=state.liar;if(!li||li.stage!=="bid")return;
+  if(li.alive.indexOf(pid)<0)return;
   var p=playerById(pid);
   if(msg.type==="liarBid"){
+    if(liarCurrentId()!==pid)return;
     var qty=parseInt(msg.qty,10),face=parseInt(msg.face,10);
     if(isNaN(qty)||isNaN(face)||qty<1||qty>liarTotalDice()||face<1||face>6)return;
     if(li.bid&&!(qty>li.bid.qty||(qty===li.bid.qty&&face>li.bid.face)))return;
     li.bid={qty:qty,face:face,pid:pid};
     li.turn=(li.order.indexOf(pid)+1)%li.order.length;
     state.message=p.name+" 喊：至少 "+qty+" 顆 "+face+"！換 "
-      +playerById(liarCurrentId()).name+"（加價或開他）";
+      +playerById(liarCurrentId()).name+" 加價（其他人也可以隨時開牌）";
   }else if(msg.type==="liarChallenge"){
     if(!li.bid||li.bid.pid===pid)return;
     var bid=li.bid,count=0;
     li.alive.forEach(function(id){
       (hostLiarDice[id]||[]).forEach(function(d){
-        if(d===bid.face||(bid.face!==1&&d===1))count++;
+        if(d===bid.face)count++;
       });
     });
     var bidderWins=count>=bid.qty;
@@ -1782,25 +1784,12 @@ function handleLiar(pid,msg){
     li.stage="reveal";
     li.revealed={};
     li.alive.forEach(function(id){li.revealed[id]=(hostLiarDice[id]||[]).slice();});
-    li.diceCount[loserId]--;
-    var loser=playerById(loserId);
+    var loser=playerById(loserId),bidder=playerById(bid.pid);
+    loser.drinks+=2;loser.streak=(loser.streak||0)+1;
     li.lastResult={count:count,bid:bid,loserId:loserId,challengerId:pid};
-    if(li.diceCount[loserId]<=0){
-      li.alive=li.alive.filter(function(id){return id!==loserId;});
-      loser.drinks+=2;
-    }
-    if(li.alive.length===1){
-      var winner=playerById(li.alive[0]);
-      winner.points=(winner.points||0)+5;
-      partyFinish("🏆 吹牛大王是 "+winner.name+"！",
-        ["最後一局：喊 "+bid.qty+" 顆 "+bid.face+"，實際 "+count+" 顆",
-         winner.name+" +5 ⭐，被淘汰的人各喝 2 🍺"],
-        state.selectedIds.filter(function(id){return id!==winner.id;}));
-      return;
-    }
-    state.message="開！喊 "+bid.qty+" 顆 "+bid.face+"，實際 "+count+" 顆——"
-      +loser.name+" 輸了，剩 "+li.diceCount[loserId]+" 顆骰子"
-      +(li.diceCount[loserId]<=0?"，淘汰喝 2 🍺":"");
+    state.message="🔍 "+p.name+" 開 "+bidder.name+" 的牌！喊 "+bid.qty+" 顆 "+bid.face
+      +"，實際 "+count+" 顆——"
+      +(bidderWins?p.name+" 開錯了，喝 2 🍺":bidder.name+" 吹牛被抓，喝 2 🍺");
   }
 }
 function hostLiarNext(){
@@ -1970,7 +1959,7 @@ function hostStartParty(){
     state.message="平均數淘汰賽第 1 輪：每人秘密選 0~100，離「平均×0.8」最遠的人淘汰 🎯";
   }else if(hostGameType==="liar"){
     if(act.length<2){toast("吹牛大王至少要 2 個人 🎲");return;}
-    var dc={};state.selectedIds.forEach(function(id){dc[id]=5;});
+    var dc={};state.selectedIds.forEach(function(id){dc[id]=hostLiarDicePer;});
     state.liar={alive:state.selectedIds.slice(),diceCount:dc,
       order:shuffle(state.selectedIds),turn:0,bid:null,stage:"bid",
       revealed:null,lastResult:null,round:1};
@@ -2513,6 +2502,13 @@ function renderPanel(){
                 return '<button data-sevenbase="'+n+'" class="'+(hostSevenBase===n?"sel":"")+'">逢'+n+"過</button>";
               }).join("")+"</div>"
             +'<p class="hint">碰到 '+hostSevenBase+" 的倍數或含數字 "+hostSevenBase+" 時要敲桌子，不能唸出來。（1 已排除，不然每號都要敲）</p>";
+        }
+        if(hostGameType==="liar"){
+          html+='<label class="lab" style="margin-top:12px;">每人幾顆骰子？</label><div class="seg">'
+            +[3,4,5,6,7,8].map(function(n){
+                return '<button data-liardice="'+n+'" class="'+(hostLiarDicePer===n?"sel":"")+'">'+n+" 顆</button>";
+              }).join("")+"</div>"
+            +'<p class="hint">骰子數量整場固定，不會減少。1 不是萬用牌，任何人隨時可以開牌。</p>';
         }
         html+='<p class="hint">'+gg.emoji+" "+gg.label+"："+gg.desc
           +"。需要至少 "+need+" 人（目前 "+actN+" 人"
@@ -3119,7 +3115,7 @@ function renderPanel(){
     var li=state.liar,liTurn=liarCurrentId(),liP=playerById(liTurn);
     html+="<h2>🎲 吹牛大王</h2>"
       +'<p class="hint" style="text-align:center;">第 '+li.round
-      +" 局 · 1 是萬用牌 · 輸的人少一顆骰子，沒骰子淘汰喝 2 🍺</p>";
+      +" 局 · 每人 "+li.diceCount[li.alive[0]]+" 顆骰子 · 1 不是萬用牌 · 任何人隨時可開牌，輸的人喝 2 🍺</p>";
     if(li.alive.indexOf(myId)>=0){
       var myDice=role==="host"?(hostLiarDice[myId]||[]):myLiarDice;
       html+='<div class="qcard"><div class="qwho">🤫 你的骰子（不要給別人看）</div>'
@@ -3134,10 +3130,16 @@ function renderPanel(){
           +(li.stage==="bid"&&id===liTurn?" 👈 喊價中":"")+"</span>"
           +'<span class="res" style="font-size:16px;">'
           +(rev?rev.map(function(d){return DICE_FACES[d];}).join("")
-            :alive?"🎲×"+li.diceCount[id]:"💀 已淘汰")
+            :"🎲×"+li.diceCount[id])
           +"</span></div>";
       }).join("")+"</div>";
-    if(li.bid){
+    if(li.stage==="reveal"&&li.lastResult){
+      var lr=li.lastResult,lrBidder=playerById(lr.bid.pid),lrCh=playerById(lr.challengerId);
+      html+='<div class="qcard"><div class="qwho">🔍 開牌結果</div>'
+        +'<div class="qtext" style="text-align:center;">'+esc(lrCh?lrCh.name:"")
+        +" 開 "+esc(lrBidder?lrBidder.name:"")+" 的牌！<br>喊 "+lr.bid.qty+" 顆 "+lr.bid.face
+        +"，實際 "+lr.count+" 顆<br><b>"+esc(playerById(lr.loserId).name)+" 喝 2 🍺</b></div></div>";
+    }else if(li.bid){
       html+='<p class="hint" style="text-align:center;font-size:16px;">目前喊價：<b style="color:var(--gold)">至少 '
         +li.bid.qty+" 顆 "+li.bid.face+"</b>（"+esc(playerById(li.bid.pid).name)+" 喊的）</p>";
     }
@@ -3150,18 +3152,19 @@ function renderPanel(){
         +'<div class="stepper"><button id="liarQtyMinus" aria-label="減少顆數">−</button>'
         +'<span class="n">'+liarSel.qty+' 顆</span>'
         +'<button id="liarQtyPlus" aria-label="增加顆數">＋</button></div>'
-        +'<label class="lab">喊幾點？</label><div class="seg">'
+        +'<label class="lab">喊幾點？</label><div class="seg" style="display:grid;grid-template-columns:repeat(3,1fr);">'
         +[1,2,3,4,5,6].map(function(f){
             return '<button data-liarface="'+f+'" class="'+(liarSel.face===f?"sel":"")+'">'
               +DICE_FACES[f]+" "+f+"</button>";
           }).join("")+"</div>"
         +'<button class="btn-gold big-btn" id="liarBidBtn">喊：至少 '+liarSel.qty+" 顆 "+liarSel.face+"</button>";
-      if(li.bid){
-        html+='<button class="btn-red big-btn" id="liarChallengeBtn">🔍 開他！我不信</button>';
-      }
     }else if(li.stage==="bid"){
       html+='<p class="hint" style="text-align:center;">等 <b style="color:var(--gold)">'
-        +esc(liP?liP.name:"")+"</b> 喊價或開牌…</p>";
+        +esc(liP?liP.name:"")+"</b> 喊價…（你也可以隨時開牌）</p>";
+    }
+    if(li.stage==="bid"&&li.bid&&li.bid.pid!==myId&&li.alive.indexOf(myId)>=0){
+      html+='<button class="btn-red big-btn" id="liarChallengeBtn">🔍 開 '
+        +esc(playerById(li.bid.pid).name)+" 的牌！我不信</button>";
     }else if(li.stage==="reveal"){
       if(isHost){
         html+='<button class="btn-gold big-btn" id="liarNextBtn">下一局 →</button>'
@@ -3204,6 +3207,9 @@ function renderPanel(){
   };
   document.querySelectorAll("[data-mode]").forEach(function(b){
     b.onclick=function(){hostMode=b.getAttribute("data-mode");syncSettings();renderPanel();};
+  });
+  document.querySelectorAll("[data-liardice]").forEach(function(b){
+    b.onclick=function(){hostLiarDicePer=parseInt(b.getAttribute("data-liardice"),10);renderPanel();};
   });
   document.querySelectorAll("[data-sevenbase]").forEach(function(b){
     b.onclick=function(){hostSevenBase=parseInt(b.getAttribute("data-sevenbase"),10);renderPanel();};
