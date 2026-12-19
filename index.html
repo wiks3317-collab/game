@@ -183,6 +183,15 @@
   .reaction-pad{touch-action:none;-webkit-user-select:none;user-select:none;width:100%;min-height:190px;border-radius:20px;font-size:26px;font-family:"Noto Serif TC",serif;margin:12px 0;border:3px solid rgba(255,255,255,.35);}
   .reaction-pad.waiting{background:linear-gradient(180deg,#e8364f,#a3162b);color:#fff;}
   .reaction-pad.go{background:linear-gradient(180deg,#2fbf71,#14663c);color:#fff;}
+  .keypad-display{background:rgba(0,0,0,.35);border:2px solid var(--gold);border-radius:16px;
+    min-height:72px;display:grid;place-items:center;font-size:40px;font-weight:900;
+    letter-spacing:.15em;margin:10px 0;color:var(--gold);}
+  .keypad-display .ph{font-size:17px;color:var(--muted);letter-spacing:0;font-weight:700;}
+  .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0;}
+  .keypad button{min-height:64px;font-size:28px;border-radius:16px;
+    background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.25);touch-action:manipulation;}
+  .keypad button:active{background:rgba(242,179,61,.35);}
+  .keypad button.fn{font-size:20px;color:var(--muted);}
   .tap-pad{touch-action:none;-webkit-user-select:none;user-select:none;width:100%;min-height:170px;border-radius:20px;font-size:24px;margin:12px 0;color:#fff;border:3px solid rgba(255,255,255,.35);}
   .tap-pad.red-team{background:linear-gradient(180deg,#e8364f,#a3162b);}
   .tap-pad.blue-team{background:linear-gradient(180deg,#4361ee,#243a9e);}
@@ -782,6 +791,16 @@ var hostAvgPicks = {}, hostLiarDice = {}, myLiarDice = [];
 var myDescWord = "", myKingNum = 0;
 var kingSel = {num:1,drinks:1};
 var liarSel = {qty:1,face:2};
+var keypadVal = "", keypadKey = "";
+function keypadHtml(key,placeholder){
+  if(keypadKey!==key){keypadKey=key;keypadVal="";}
+  var keys=["1","2","3","4","5","6","7","8","9","C","0","⌫"];
+  return '<div class="keypad-display">'+(keypadVal?esc(keypadVal)
+      :'<span class="ph">'+esc(placeholder)+"</span>")+"</div>"
+    +'<div class="keypad">'+keys.map(function(k){
+        return '<button data-key="'+k+'" class="'+(k==="C"||k==="⌫"?"fn":"")+'">'+k+"</button>";
+      }).join("")+"</div>";
+}
 var physicalSel = {key:"",ids:{}};
 var reactionLocal = {key:"",goAt:0};
 var tapLocal = {key:"",count:0,started:false,endsAt:0,submitted:false};
@@ -2793,8 +2812,8 @@ function renderPanel(){
       +'<p class="hint" style="text-align:center;">爆炸數字藏在範圍裡，猜中的人喝 2 🍺<br>輪到 <b style="color:var(--gold)">'
       +esc(turnP?turnP.name:"")+(turnId===myId?"（你）":"")+"</b> 猜</p>";
     if(turnId===myId){
-      html+='<input type="number" id="pwInput" inputmode="numeric" min="'+(pw.low+1)
-        +'" max="'+(pw.high-1)+'" placeholder="輸入 '+(pw.low+1)+" ~ "+(pw.high-1)+' 之間的數字">'
+      html+=keypadHtml("pw-"+state.round+"-"+pw.history.length,
+          "輸入 "+(pw.low+1)+" ~ "+(pw.high-1)+" 之間的數字")
         +'<button class="btn-red big-btn" id="pwGuessBtn">猜！</button>';
     }
     if(pw.history.length){
@@ -3082,7 +3101,7 @@ function renderPanel(){
         }).join("")+"</div>";
     if(av.stage==="pick"){
       if(av.alive.indexOf(myId)>=0&&av.pickedIds.indexOf(myId)<0){
-        html+='<input type="number" id="avgInput" inputmode="numeric" min="0" max="100" placeholder="輸入 0 ~ 100">'
+        html+=keypadHtml("avg-"+state.round+"-"+av.round,"輸入 0 ~ 100")
           +'<button class="btn-gold big-btn" id="avgBtn">秘密送出</button>';
       }else{
         html+='<p class="hint" style="text-align:center;">已選 '+av.pickedIds.length
@@ -3300,9 +3319,18 @@ function renderPanel(){
   document.querySelectorAll("[data-swap]").forEach(function(b){
     b.onclick=function(){sendAction({type:"swap"});};
   });
+  document.querySelectorAll("[data-key]").forEach(function(b){
+    b.onclick=function(){
+      var k=b.getAttribute("data-key");
+      if(k==="C")keypadVal="";
+      else if(k==="⌫")keypadVal=keypadVal.slice(0,-1);
+      else if(keypadVal.length<3)keypadVal+=k;
+      renderPanel();
+    };
+  });
   var pwBtn=$("pwGuessBtn");
   if(pwBtn)pwBtn.onclick=function(){
-    var v=parseInt($("pwInput").value,10);
+    var v=parseInt(keypadVal,10);
     if(isNaN(v)){toast("先輸入數字 🔢");return;}
     sendAction({type:"pwGuess",value:v});
   };
@@ -3406,7 +3434,7 @@ function renderPanel(){
   var esBtn=$("elimSpinBtn");if(esBtn)esBtn.onclick=hostElimSpin;
   var avBtn=$("avgBtn");
   if(avBtn)avBtn.onclick=function(){
-    var v=parseInt($("avgInput").value,10);
+    var v=parseInt(keypadVal,10);
     if(isNaN(v)||v<0||v>100){toast("輸入 0 ~ 100 的數字 🎯");return;}
     sendAction({type:"avgPick",value:v});
   };
