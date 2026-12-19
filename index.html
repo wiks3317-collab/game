@@ -3067,22 +3067,22 @@ function renderPanel(){
     }
 
   }else if(state.phase==="elim"&&state.elim){
-    var el=state.elim;
+    var elm=state.elim;
     html+="<h2>🎡 命運淘汰賽</h2>"
       +'<p class="hint">轉盤轉到的人淘汰，直到剩下最終贏家。淘汰順序可以當交換禮物的挑選順序 🎁</p>'
       +'<div class="battle-list">'+state.players.filter(function(p){
-          return state.selectedIds.indexOf(p.id)>=0||el.outOrder.indexOf(p.id)>=0;
+          return elm.alive.indexOf(p.id)>=0||elm.outOrder.indexOf(p.id)>=0;
         }).map(function(p){
-          var alive=el.alive.indexOf(p.id)>=0;
-          var outIdx=el.outOrder.indexOf(p.id);
+          var alive=elm.alive.indexOf(p.id)>=0;
+          var outIdx=elm.outOrder.indexOf(p.id);
           return '<div class="battle-row'+(alive?"":" loser")+'">'+avatarHtml(p,"ava-sm")
             +'<span class="grow">'+esc(p.name)+(p.id===myId?"（你）":"")+"</span>"
             +'<span class="res" style="font-size:15px;">'
             +(alive?"✅ 存活":"💀 第 "+(outIdx+1)+" 位淘汰")+"</span></div>";
         }).join("")+"</div>";
     if(isHost){
-      html+='<button class="btn-red big-btn" id="elimSpinBtn" '+(el.spinning?"disabled":"")+">"
-        +(el.spinning?"轉盤轉動中…":"🎡 轉盤淘汰一位")+"</button>"
+      html+='<button class="btn-red big-btn" id="elimSpinBtn" '+(elm.spinning?"disabled":"")+">"
+        +(elm.spinning?"轉盤轉動中…":"🎡 轉盤淘汰一位")+"</button>"
         +'<div class="host-tools"><button class="btn-ghost endPartyBtn">結束遊戲回大廳</button></div>';
     }else html+='<p class="hint">等主持人轉盤…自求多福 🙏</p>';
   }else if(state.phase==="avg"&&state.avg){
