@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
-<title>聖誕真心話大冒險連線版</title>
+<title>真心話大冒險連線版｜朋友聚會派對遊戲</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
@@ -15,14 +15,15 @@
     --bg:#0b241a; --bg2:#071a12; --panel:#123528; --panel2:#0e2c20;
     --ink:#fdf6e3; --muted:#b9d3c2; --gold:#f2b33d; --red:#d7263d; --red2:#a3162b;
     --green:#1f7a4d; --line:rgba(242,179,61,.35); --card:#fff8ea; --cardink:#2b2118;
+    --glow1:#1d5c3d; --glow2:rgba(215,38,61,.20); --accent1:#ff5d73; --accent2:#5fd598;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;overflow-x:hidden;}
   body{
     font-family:"Noto Sans TC",system-ui,sans-serif; color:var(--ink);
     background:
-      radial-gradient(1100px 520px at 50% -120px, #1d5c3d 0%, transparent 60%),
-      radial-gradient(800px 500px at 110% 30%, rgba(215,38,61,.20) 0%, transparent 55%),
+      radial-gradient(1100px 520px at 50% -120px, var(--glow1) 0%, transparent 60%),
+      radial-gradient(800px 500px at 110% 30%, var(--glow2) 0%, transparent 55%),
       linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
     min-height:100dvh;
     padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
@@ -37,11 +38,11 @@
   header{text-align:center;padding:2px 4px 6px;}
   .kicker{color:var(--gold);letter-spacing:.35em;font-size:12px;font-weight:700;text-indent:.35em;}
   h1{font-family:"Noto Serif TC",serif;font-weight:900;margin:6px 0 4px;font-size:clamp(30px,8.5vw,52px);line-height:1.15;}
-  h1 .r{color:#ff5d73;} h1 .g{color:#5fd598;}
+  h1 .r{color:var(--accent1);} h1 .g{color:var(--accent2);}
   .sub{color:var(--muted);font-size:14px;line-height:1.7;margin:0 auto;max-width:600px;}
   .sub b{color:var(--gold);}
   .panel{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 14px 34px rgba(0,0,0,.35);}
-  button{font-family:inherit;cursor:pointer;border:none;border-radius:14px;font-weight:900;min-height:48px;padding:12px 16px;font-size:16px;transition:transform .08s,filter .15s;color:var(--ink);background:#1d4a34;}
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:14px;font-weight:900;min-height:48px;padding:12px 16px;font-size:16px;transition:transform .08s,filter .15s;color:var(--ink);background:var(--panel);}
   button:active{transform:scale(.97);}
   button:disabled{opacity:.45;cursor:not-allowed;}
   .btn-red{background:linear-gradient(180deg,#e8364f,var(--red2));color:#fff;}
@@ -51,6 +52,8 @@
   input[type=text]{width:100%;min-height:52px;border-radius:14px;border:1.5px solid rgba(255,255,255,.25);background:rgba(0,0,0,.28);color:var(--ink);font-size:17px;padding:12px 14px;font-family:inherit;outline:none;}
   input[type=text]:focus{border-color:var(--gold);}
   input::placeholder{color:#8fb39c;}
+  select{width:100%;min-height:52px;border-radius:14px;border:1.5px solid rgba(255,255,255,.25);background:rgba(0,0,0,.28);color:var(--ink);font-size:16px;padding:12px 14px;font-family:inherit;outline:none;}
+  select:focus{border-color:var(--gold);}
   label.lab{display:block;font-weight:900;margin:0 0 8px;font-size:15px;}
   .hint{color:var(--muted);font-size:13px;line-height:1.65;}
   .err{background:rgba(215,38,61,.18);border:1px solid rgba(255,93,115,.6);color:#ffd7dc;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6;display:none;margin-top:12px;}
@@ -58,7 +61,7 @@
   /* 入口 */
   #entry{max-width:620px;margin:14px auto 0;display:grid;gap:16px;}
   .avatar-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
-  .avatar-big{width:84px;height:84px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:42px;background:#1d4a34;border:3px solid var(--gold);overflow:hidden;}
+  .avatar-big{width:84px;height:84px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:42px;background:var(--panel);border:3px solid var(--gold);overflow:hidden;}
   .avatar-big img{width:100%;height:100%;object-fit:cover;display:block;}
   .emoji-pick{display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:0;}
   .emoji-pick button{width:46px;height:46px;min-height:46px;padding:0;font-size:23px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid transparent;}
@@ -84,7 +87,7 @@
   @media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr);}}
   .wheel-box{position:relative;width:min(92vw,440px);aspect-ratio:1;margin:0 auto;}
   .pointer{position:absolute;top:-6px;left:50%;transform:translateX(-50%);z-index:3;width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:28px solid var(--gold);filter:drop-shadow(0 3px 4px rgba(0,0,0,.5));}
-  .wheel-ring{position:absolute;inset:0;border-radius:50%;border:8px solid #7a4a12;box-shadow:0 18px 44px rgba(0,0,0,.5),inset 0 0 0 3px var(--gold);overflow:hidden;background:#123528;}
+  .wheel-ring{position:absolute;inset:0;border-radius:50%;border:8px solid #7a4a12;box-shadow:0 18px 44px rgba(0,0,0,.5),inset 0 0 0 3px var(--gold);overflow:hidden;background:var(--panel);}
   #wheelSvg{width:100%;height:100%;display:block;}
   #wheelG{transform-origin:50% 50%;}
   #wheelG.spinning{transition:transform 3.6s cubic-bezier(.12,.72,.08,1);}
@@ -201,7 +204,7 @@
 <div class="wrap">
   <div class="lights" id="lights" aria-hidden="true"></div>
   <header>
-    <div class="kicker">高雄聖誕夜 · 多人連線喝酒版</div>
+    <div class="kicker" id="kicker">朋友聚會 · 多人連線喝酒版</div>
     <h1><span class="r">真心話</span> <span class="g">大冒險</span></h1>
     <p class="sub">主持人開房間，朋友用<b>自己的手機</b>輸入房間碼加入。轉盤抽人、七種決勝小遊戲、題目分<b>普通／保護／限制</b>三級，上一輪輸家還能親自出題——不敢就喝。</p>
   </header>
@@ -214,7 +217,7 @@
       <p class="hint" style="margin:8px 0 0;">名字不能跟房間裡的人重複，重複會被擋下來請你換一個。</p>
       <label class="lab" style="margin-top:16px;">② 你的大頭貼</label>
       <div class="avatar-row">
-        <div class="avatar-big" id="avatarPreview">🎄</div>
+        <div class="avatar-big" id="avatarPreview">🎉</div>
         <div style="flex:1;min-width:min(240px,100%);display:grid;gap:10px;">
           <div class="emoji-pick" id="emojiPick"></div>
           <label class="upload-btn">📷 上傳照片當大頭貼
@@ -228,11 +231,13 @@
       <div class="panel">
         <h2>👑 我是主持人</h2>
         <p class="hint" style="margin:0;">開一個房間拿到房間碼，把這個頁面分享給朋友，叫他們輸入房間碼加入。轉盤和決勝都由你主持。</p>
+        <label class="lab" for="themeSel" style="margin:4px 0 0;">🎨 主題（自動偵測最近的節日）</label>
+        <select id="themeSel"></select>
         <button class="btn-red big-btn" id="createBtn" style="margin-top:auto;">開房間</button>
         <button class="btn-ghost" id="demoBtn">先自己試玩（加示範玩家）</button>
       </div>
       <div class="panel">
-        <h2>🎅 加入朋友的房間</h2>
+        <h2><span id="joinEmoji">🎉</span> 加入朋友的房間</h2>
         <p class="hint" style="margin:0;">輸入主持人給你的 6 碼房間碼，用你自己的手機一起玩。</p>
         <input type="text" id="roomInput" class="code-input" maxlength="6" placeholder="房間碼" autocomplete="off" autocapitalize="characters">
         <button class="btn-green big-btn" id="joinBtn" style="margin-top:auto;">加入房間</button>
@@ -267,7 +272,7 @@
               <g id="wheelG"></g>
             </svg>
           </div>
-          <div class="hub">🎄</div>
+          <div class="hub" id="hubEmoji">🎉</div>
         </div>
         <div class="selected-chips" id="selectedChips"></div>
       </div>
@@ -291,21 +296,203 @@
 
 <script>
 "use strict";
-/* ============ 題庫：[題目, 等級] 1=普通級 2=保護級 3=限制級 ============ */
+
+/* ============ 節日自動主題 ============
+   依當下日期自動選最近的節日（節日前 14 天～節日後 3 天），
+   不在任何節日檔期就是一般「朋友聚會」版。
+   主題會影響：配色、粒子特效、頭像、示範玩家、隨機事件，
+   以及題庫（通用題 + 當期節日專屬題）。主持人也可在入口手動切換。 */
+var THEMES = {
+party:{label:"朋友聚會",emoji:"🎉",kicker:"朋友聚會 · 多人連線喝酒版",greet:"聚會開始",
+  vars:{"--bg":"#1b1035","--bg2":"#120826","--panel":"#2c1a52","--panel2":"#211240","--muted":"#cfc3ee","--gold":"#ffb703","--line":"rgba(255,183,3,.35)","--glow1":"#4a2a8f","--glow2":"rgba(239,71,111,.22)","--accent1":"#ff7aa2","--accent2":"#4cc9f0"},
+  particles:["🎉","🎈","⭐","🍺","🎊"],emojis:["🎉","🎈","🍺","🦊","🐱","🐶","🐼","🦄","🔥","⭐","🎲","🍕"],
+  demo:[["派對小芬","🎈"],["夜貓阿哲","🦉"],["乾杯小美","🍺"],["氣氛阿凱","🎉"],["遲到小玉","⏰"]],
+  mascots:["🎉 派對主辦人請客","😈 搗蛋鬼出沒","⭐ 幸運星降臨","🛡️ 守護天使"],
+  truths:[["這群朋友裡，誰最常遲到？遲到理由最瞎的是哪次？",1],["說出你跟在場某人第一次見面的印象，跟現在差多少？",2],["在場的人裡，你最想跟誰交換人生一天？為什麼？",3]],
+  dares:[["帶大家一起喊一句今晚的聚會口號，要有動作。",1],["跟右邊的人玩 10 秒互瞪，輸的人喝一口。",2],["把你的手機解鎖交給主持人 30 秒，不准搶回來。",3]],
+  physical:[{emoji:"🎈",text:"比誰先找到一樣派對感的東西（氣球、彩帶、帽子都算）拿在手上，最慢的輸。"},{emoji:"🍺",text:"比誰的杯子裡剩最多酒，剩最多的輸（先乾為敬）。"}]},
+newyear:{label:"跨年／元旦",emoji:"🎆",kicker:"跨年倒數 · 多人連線喝酒版",greet:"新年快樂",
+  vars:{"--bg":"#0a1633","--bg2":"#060d22","--panel":"#16264d","--panel2":"#101c3a","--muted":"#bcd0f5","--gold":"#ffd166","--line":"rgba(255,209,102,.35)","--glow1":"#274b9f","--glow2":"rgba(255,209,102,.18)","--accent1":"#ffd166","--accent2":"#6ec6ff"},
+  particles:["🎆","🎇","⭐","✨","🥂"],emojis:["🎆","🎇","🥂","⭐","🎉","🦊","🐱","🐶","🔥","🎲","🍾","🌟"],
+  demo:[["倒數小芬","🎆"],["煙火阿哲","🎇"],["香檳小美","🥂"],["跨年阿凱","🎉"],["新年小玉","🌟"]],
+  mascots:["🎆 跨年煙火請客","🧨 鞭炮搗蛋","🌟 新年願望加碼","🛡️ 守歲守護"],
+  truths:[["今年你最想完成的一件事是什麼？去年許的願達成了嗎？",1],["說出你去年做過最勇敢的一個決定。",2],["如果明年只能留一個人在你的生活裡，你選在場誰？",3]],
+  dares:[["帶大家倒數 10 秒，最後一起大喊「新年快樂！」",1],["對在場每個人說一句新年祝福，不准重複。",2],["打給一個今年很少聯絡的朋友，說新年快樂。",3]],
+  physical:[{emoji:"🎆",text:"比誰先找到一樣會發光的東西秀給主持人看，最慢的輸。"},{emoji:"🥂",text:"大家同時舉杯，舉最低的那位輸。"}]},
+cny:{label:"農曆新年",emoji:"🧧",kicker:"新春團圓 · 多人連線喝酒版",greet:"恭喜發財",
+  vars:{"--bg":"#330d0d","--bg2":"#220707","--panel":"#4d1616","--panel2":"#3a1010","--muted":"#f0c9b8","--gold":"#ffb703","--line":"rgba(255,183,3,.4)","--glow1":"#8f2a1d","--glow2":"rgba(255,183,3,.16)","--accent1":"#ffb703","--accent2":"#ff7a59"},
+  particles:["🧧","🏮","🍊","✨","🧨"],emojis:["🧧","🏮","🍊","🐲","🦁","🐱","🐶","⭐","🍺","🎲","🥟","🍍"],
+  demo:[["紅包小芬","🧧"],["舞獅阿哲","🦁"],["年糕小美","🍡"],["麻將阿凱","🀄"],["橘子小玉","🍊"]],
+  mascots:["🧧 財神爺請客","🧨 鞭炮搗蛋","🍊 大吉大利加碼","🏮 燈籠守護"],
+  truths:[["你今年收到（或包出）最印象深刻的紅包是多少？",1],["說出你最怕被親戚問的一句話，現場示範怎麼回。",2],["如果今年只能跟在場一個人一起回家過年，你選誰？",3]],
+  dares:[["用最有誠意的姿勢跟大家拜年，說一段吉祥話。",1],["模仿舞獅繞大家一圈，要有鑼鼓聲配音。",2],["打給爸媽或長輩，說一句新年快樂並討紅包。",3]],
+  physical:[{emoji:"🧧",text:"比誰先找到一樣紅色的東西拿在手上，最慢的輸。"},{emoji:"🍊",text:"用頭頂橘子（或任何圓的東西）走三步，掉下來的輸。"}]},
+valentine:{label:"情人節",emoji:"💘",kicker:"情人節特輯 · 多人連線喝酒版",greet:"情人節快樂",
+  vars:{"--bg":"#330d22","--bg2":"#220716","--panel":"#4d1633","--panel2":"#3a1026","--muted":"#f3c3d8","--gold":"#ff8fab","--line":"rgba(255,143,171,.4)","--glow1":"#8f2a52","--glow2":"rgba(255,143,171,.18)","--accent1":"#ff8fab","--accent2":"#ffc2d4"},
+  particles:["💘","💖","🌹","✨","🍫"],emojis:["💘","🌹","🍫","💖","🦊","🐱","🐶","⭐","🍺","🎲","🧸","💌"],
+  demo:[["邱比特小芬","💘"],["玫瑰阿哲","🌹"],["巧克力小美","🍫"],["告白阿凱","💌"],["心動小玉","💖"]],
+  mascots:["💘 邱比特請客","😈 單身狗搗蛋","🌹 玫瑰加碼","🛡️ 愛神守護"],
+  truths:[["你收過最難忘的情人節禮物是什麼？",1],["說出你最成功（或最失敗）的一次告白。",2],["在場的人裡，誰最像你的理想型？說出理由。",3]],
+  dares:[["對右邊的人說一句最肉麻的情話，不准笑場。",1],["跟左邊的人十指緊扣，合唱一句情歌。",2],["傳一則訊息給你最近心動的人，內容大家一起想。",3]],
+  physical:[{emoji:"🌹",text:"比誰先找到一樣粉紅色的東西拿在手上，最慢的輸。"},{emoji:"💘",text:"用手比愛心讓主持人拍照，比得最不像的輸。"}]},
+lantern:{label:"元宵節",emoji:"🏮",kicker:"元宵燈會 · 多人連線喝酒版",greet:"元宵節快樂",
+  vars:{"--bg":"#2b1408","--bg2":"#1c0d05","--panel":"#45200e","--panel2":"#341809","--muted":"#f0d3b8","--gold":"#ffb703","--line":"rgba(255,183,3,.4)","--glow1":"#8f4a1d","--glow2":"rgba(255,122,89,.2)","--accent1":"#ffb703","--accent2":"#ff9e5e"},
+  particles:["🏮","✨","🍡","⭐","🎆"],emojis:["🏮","🍡","✨","🐰","🦊","🐱","🐶","⭐","🍺","🎲","🌕","🎆"],
+  demo:[["燈籠小芬","🏮"],["湯圓阿哲","🍡"],["燈謎小美","❓"],["花燈阿凱","✨"],["月亮小玉","🌕"]],
+  mascots:["🏮 燈籠請客","😈 燈謎搗蛋","🍡 湯圓加碼","🌕 月亮守護"],
+  truths:[["你最喜歡什麼口味的湯圓？鹹的還是甜的，站隊表態。",1],["說一個你小時候提燈籠或逛燈會的回憶。",2],["如果今晚月亮能實現一個願望，你許什麼？跟誰有關？",3]],
+  dares:[["出一道燈謎考大家，沒人猜中你就喝一口。",1],["模仿一顆湯圓在鍋裡滾的樣子，滾一圈。",2],["跟右邊的人一起吃（或假裝吃）一顆湯圓，要餵對方。",3]],
+  physical:[{emoji:"🏮",text:"比誰先找到一樣會發光的東西拿在手上，最慢的輸。"},{emoji:"🍡",text:"用筷子夾一顆圓的東西傳給下一個人，掉的輸。"}]},
+mothers:{label:"母親節",emoji:"🌷",kicker:"母親節特輯 · 多人連線喝酒版",greet:"母親節快樂",
+  vars:{"--bg":"#2e1030","--bg2":"#1e0a20","--panel":"#451a47","--panel2":"#341336","--muted":"#e8c8ee","--gold":"#f2a7c3","--line":"rgba(242,167,195,.4)","--glow1":"#7a2a7f","--glow2":"rgba(242,167,195,.18)","--accent1":"#f2a7c3","--accent2":"#c39bd3"},
+  particles:["🌷","🌸","💐","✨","💖"],emojis:["🌷","🌸","💐","💖","🦊","🐱","🐶","⭐","🍺","🎲","🍰","🧸"],
+  demo:[["康乃馨小芬","🌷"],["蛋糕阿哲","🍰"],["花束小美","💐"],["孝順阿凱","💖"],["卡片小玉","💌"]],
+  mascots:["🌷 媽媽請客","😈 小孩搗蛋","💐 花束加碼","🛡️ 母愛守護"],
+  truths:[["說一件你媽媽做過最讓你感動的事。",1],["你跟媽媽吵最兇的一次是為了什麼？現在和好了嗎？",2],["有什麼話是你一直想對媽媽說、但還沒說出口的？現在練習說。",3]],
+  dares:[["打給媽媽（或傳訊息）說一句「母親節快樂，我愛你」。",1],["模仿你媽媽叫你吃飯的樣子，要維妙維肖。",2],["用最撒嬌的聲音跟大家討抱抱，抱到為止。",3]],
+  physical:[{emoji:"🌷",text:"比誰先找到一樣粉紅色或紫色的東西拿在手上，最慢的輸。"},{emoji:"💐",text:"比誰手機裡媽媽的照片最先翻出來，最慢的輸。"}]},
+dragonboat:{label:"端午節",emoji:"🐲",kicker:"端午連假 · 多人連線喝酒版",greet:"端午安康",
+  vars:{"--bg":"#0b2a1e","--bg2":"#071c14","--panel":"#14402e","--panel2":"#0e3022","--muted":"#bfe3cf","--gold":"#ffd166","--line":"rgba(255,209,102,.35)","--glow1":"#1d6b4a","--glow2":"rgba(255,209,102,.14)","--accent1":"#ffd166","--accent2":"#5fd598"},
+  particles:["🐲","🍙","🌿","✨","🥚"],emojis:["🐲","🍙","🌿","🥚","🦊","🐱","🐶","⭐","🍺","🎲","🚣","☀️"],
+  demo:[["龍舟小芬","🚣"],["粽子阿哲","🍙"],["立蛋小美","🥚"],["香包阿凱","🌿"],["鼓手小玉","🥁"]],
+  mascots:["🐲 龍王請客","😈 白蛇搗蛋","🍙 粽子加碼","🌿 艾草守護"],
+  truths:[["南部粽還是北部粽？站隊表態並說服大家。",1],["說出你端午連假最想做的事，排了嗎？",2],["如果要組一隊龍舟，在場誰當鼓手、誰當舵手、誰會偷懶？",3]],
+  dares:[["模仿划龍舟的動作，帶大家一起喊口號划 10 下。",1],["表演立蛋：用任何圓的東西立給大家看，立不起來喝一口。",2],["餵右邊的人吃一口東西，要像餵粽子一樣小心翼翼。",3]],
+  physical:[{emoji:"🥚",text:"比誰能把蛋（或圓的東西）立起來，立最久的贏、最先放棄的輸。"},{emoji:"🚣",text:"大家同時做划船動作，主持人喊停時動作最不一致的輸。"}]},
+fathers:{label:"父親節",emoji:"👔",kicker:"父親節特輯 · 多人連線喝酒版",greet:"父親節快樂",
+  vars:{"--bg":"#0d1f33","--bg2":"#081422","--panel":"#16324d","--panel2":"#10263a","--muted":"#bcd4ee","--gold":"#f2b33d","--line":"rgba(242,179,61,.35)","--glow1":"#27548f","--glow2":"rgba(242,179,61,.14)","--accent1":"#6ec6ff","--accent2":"#f2b33d"},
+  particles:["👔","🍺","⭐","✨","🎁"],emojis:["👔","🍺","🎁","⭐","🦊","🐱","🐶","🔥","🎲","🍕","🧢","⌚"],
+  demo:[["領帶小芬","👔"],["啤酒阿哲","🍺"],["禮物小美","🎁"],["孝順阿凱","💖"],["卡片小玉","💌"]],
+  mascots:["👔 爸爸請客","😈 小孩搗蛋","🎁 禮物加碼","🛡️ 父愛守護"],
+  truths:[["說一件你爸爸做過最讓你印象深刻的事。",1],["你跟爸爸最像的地方是什麼？最不像的呢？",2],["有什麼話是你一直想對爸爸說、但還沒說出口的？現在練習說。",3]],
+  dares:[["打給爸爸（或傳訊息）說一句「父親節快樂」。",1],["模仿你爸爸看電視睡著的樣子。",2],["用最man的聲音對大家說一段感謝詞，不准笑場。",3]],
+  physical:[{emoji:"👔",text:"比誰先找到一樣藍色的東西拿在手上，最慢的輸。"},{emoji:"🍺",text:"大家同時舉杯敬爸爸，舉最低的那位輸。"}]},
+qixi:{label:"七夕",emoji:"🌌",kicker:"七夕鵲橋 · 多人連線喝酒版",greet:"七夕快樂",
+  vars:{"--bg":"#120d33","--bg2":"#0a0722","--panel":"#1f1852","--panel2":"#171240","--muted":"#c9c3f5","--gold":"#ffd166","--line":"rgba(255,209,102,.35)","--glow1":"#3a2a8f","--glow2":"rgba(255,122,162,.18)","--accent1":"#ff7aa2","--accent2":"#8ecae6"},
+  particles:["🌌","⭐","💫","🕊️","💖"],emojis:["🌌","⭐","💫","🕊️","💖","🦊","🐱","🐶","🍺","🎲","🌙","💌"],
+  demo:[["織女小芬","🌌"],["牛郎阿哲","⭐"],["喜鵲小美","🕊️"],["銀河阿凱","💫"],["星星小玉","🌟"]],
+  mascots:["🌌 織女請客","😈 王母娘娘搗蛋","🕊️ 喜鵲加碼","⭐ 銀河守護"],
+  truths:[["你相信一見鍾情嗎？說一次你的經驗。",1],["說出你最浪漫的一次約會（或最慘的一次）。",2],["如果今晚鵲橋搭好了，你最想跟在場誰一起走過去？",3]],
+  dares:[["對右邊的人說一句最浪漫的告白台詞。",1],["跟左邊的人牽手走一小段「鵲橋」，要深情對看。",2],["傳一則訊息給你想念的人，內容大家一起想。",3]],
+  physical:[{emoji:"⭐",text:"比誰先找到一樣星星圖案的東西秀給主持人看，最慢的輸。"},{emoji:"🕊️",text:"大家同時比翅膀飛的動作，停下來最快的輸。"}]},
+midautumn:{label:"中秋節",emoji:"🌕",kicker:"中秋烤肉 · 多人連線喝酒版",greet:"中秋節快樂",
+  vars:{"--bg":"#1a1433","--bg2":"#100c22","--panel":"#2a2152","--panel2":"#1e1840","--muted":"#d3cbf0","--gold":"#ffd166","--line":"rgba(255,209,102,.4)","--glow1":"#4a3a8f","--glow2":"rgba(255,209,102,.16)","--accent1":"#ffd166","--accent2":"#ff9e5e"},
+  particles:["🌕","🐰","🥮","✨","🏮"],emojis:["🌕","🐰","🥮","🏮","🦊","🐱","🐶","⭐","🍺","🎲","🍖","🌙"],
+  demo:[["月亮小芬","🌕"],["玉兔阿哲","🐰"],["月餅小美","🥮"],["烤肉阿凱","🍖"],["柚子小玉","🍐"]],
+  mascots:["🌕 嫦娥請客","🐰 玉兔搗蛋","🥮 月餅加碼","🏮 燈籠守護"],
+  truths:[["你最喜歡什麼口味的月餅？最怕吃到什麼餡？",1],["說出你中秋烤肉最難忘的一次回憶。",2],["如果今晚月亮能實現一個願望，你許什麼？跟誰有關？",3]],
+  dares:[["模仿玉兔搗藥，邊搗邊跳一圈。",1],["用最深情的聲音唸一句跟月亮有關的詩或歌詞。",2],["餵右邊的人吃一口東西，要像餵月餅一樣。",3]],
+  physical:[{emoji:"🌕",text:"比誰先找到一樣圓形的東西舉高當月亮，最慢的輸。"},{emoji:"🍖",text:"比誰先找到一樣烤肉相關的東西（夾子、醬料都算），最慢的輸。"}]},
+halloween:{label:"萬聖節",emoji:"🎃",kicker:"萬聖派對 · 多人連線喝酒版",greet:"不給糖就搗蛋",
+  vars:{"--bg":"#1c0f2e","--bg2":"#12081f","--panel":"#2e1a47","--panel2":"#221336","--muted":"#d8c6f0","--gold":"#ff9e2c","--line":"rgba(255,158,44,.4)","--glow1":"#5a2a8f","--glow2":"rgba(255,158,44,.2)","--accent1":"#ff9e2c","--accent2":"#b388ff"},
+  particles:["🎃","🦇","👻","🕸️","🍬"],emojis:["🎃","🦇","👻","💀","🧛","🐱","🐶","⭐","🍺","🎲","🍬","🕷️"],
+  demo:[["南瓜小芬","🎃"],["吸血鬼阿哲","🧛"],["幽靈小美","👻"],["骷髏阿凱","💀"],["蝙蝠小玉","🦇"]],
+  mascots:["🎃 南瓜王請客","👻 幽靈搗蛋","🍬 糖果加碼","🕸️ 蜘蛛守護"],
+  truths:[["你扮過最厲害（或最失敗）的萬聖節造型是什麼？",1],["說出你人生中最怕的一件事，現在還怕嗎？",2],["如果今晚要選一個人陪你去鬼屋，你選誰？誰絕對不要？",3]],
+  dares:[["用最恐怖的聲音跟大家說「不給糖就搗蛋」。",1],["模仿殭屍走路繞大家一圈。",2],["關燈（或閉眼）讓大家嚇你，不准叫出聲，叫了喝兩口。",3]],
+  physical:[{emoji:"🎃",text:"比誰先找到一樣橘色的東西拿在手上，最慢的輸。"},{emoji:"👻",text:"大家同時做鬼臉，主持人選最不恐怖的那位輸。"}]},
+xmas:{label:"聖誕節",emoji:"🎄",kicker:"聖誕派對 · 多人連線喝酒版",greet:"聖誕快樂",
+  vars:{"--bg":"#0b241a","--bg2":"#071a12","--panel":"#123528","--panel2":"#0e2c20","--muted":"#b9d3c2","--gold":"#f2b33d","--line":"rgba(242,179,61,.35)","--glow1":"#1d5c3d","--glow2":"rgba(215,38,61,.20)","--accent1":"#ff5d73","--accent2":"#5fd598"},
+  particles:["❄️"],emojis:["🎄","🎅","🤶","🦌","⛄","🎁","🔔","⭐","🍺","🦊","🐱","🐶"],
+  demo:[["麋鹿小芬","🦌"],["聖誕阿哲","🎅"],["雪人小美","⛄"],["薑餅阿凱","🍪"],["鈴鐺小玉","🔔"]],
+  mascots:["🎅 聖誕老人請客","🦌 麋鹿搗蛋","🎁 禮物加碼","⛄ 雪人守護"],
+  truths:[],dares:[],
+  physical:[]}
+};
+/* 農曆節日國曆日期（2025–2032）；超出範圍的年份只偵測固定日期節日 */
+var LUNAR_DATES = {
+  cny:{2025:"02-17",2026:"02-17",2027:"02-06",2028:"01-26",2029:"02-13",2030:"02-03",2031:"01-23",2032:"02-11"},
+  lantern:{2025:"02-12",2026:"03-03",2027:"02-20",2028:"02-09",2029:"02-27",2030:"02-17",2031:"02-06",2032:"02-25"},
+  dragonboat:{2025:"05-31",2026:"06-19",2027:"06-09",2028:"05-28",2029:"06-16",2030:"06-05",2031:"06-24",2032:"06-12"},
+  qixi:{2025:"08-29",2026:"08-19",2027:"08-08",2028:"08-26",2029:"08-16",2030:"08-05",2031:"08-24",2032:"08-12"},
+  midautumn:{2025:"10-06",2026:"09-25",2027:"09-15",2028:"10-03",2029:"09-22",2030:"09-12",2031:"10-01",2032:"09-19"}
+};
+LUNAR_DATES.cny[2025]="01-29";
+function holidayDates(year){
+  var list=[
+    {key:"newyear",date:new Date(year,11,31)},{key:"newyear",date:new Date(year,0,1)},
+    {key:"valentine",date:new Date(year,1,14)},
+    {key:"fathers",date:new Date(year,7,8)},
+    {key:"halloween",date:new Date(year,9,31)},
+    {key:"xmas",date:new Date(year,11,25)}
+  ];
+  /* 母親節：五月第二個星期日 */
+  var may1=new Date(year,4,1),off=(7-may1.getDay())%7;
+  list.push({key:"mothers",date:new Date(year,4,1+off+7)});
+  Object.keys(LUNAR_DATES).forEach(function(k){
+    var md=LUNAR_DATES[k][year];
+    if(md)list.push({key:k,date:new Date(year,parseInt(md.slice(0,2),10)-1,parseInt(md.slice(3,5),10))});
+  });
+  return list;
+}
+function detectTheme(now){
+  now=now||new Date();
+  var today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  var best=null;
+  [today.getFullYear()-1,today.getFullYear(),today.getFullYear()+1].forEach(function(y){
+    holidayDates(y).forEach(function(h){
+      var diff=Math.round((h.date-today)/86400000);
+      if(diff<-3||diff>14)return;
+      var score=diff>=0?diff:100-diff; /* 優先即將到來的節日，其次剛過的 */
+      if(!best||score<best.score)best={key:h.key,diff:diff,score:score};
+    });
+  });
+  return best?best.key:"party";
+}
+var currentTheme="party", themeOverride="auto";
+function themeOf(key){return THEMES[key]||THEMES.party;}
+function applyTheme(key){
+  currentTheme=THEMES[key]?key:"party";
+  var t=themeOf(currentTheme),root=document.documentElement;
+  Object.keys(t.vars).forEach(function(k){root.style.setProperty(k,t.vars[k]);});
+  document.title=t.label+"真心話大冒險連線版";
+  var k=$("kicker");if(k)k.textContent=t.kicker;
+  var hub=$("hubEmoji");if(hub)hub.textContent=t.emoji;
+  var je=$("joinEmoji");if(je)je.textContent=t.emoji;
+  if(typeof buildEmojiPick==="function")buildEmojiPick();
+  if(typeof setParticles==="function")setParticles(t.particles);
+}
+function themeEvents(){
+  var m=themeOf(state&&state.theme?state.theme:currentTheme).mascots;
+  return [
+    {text:m[0]+"！本輪罰酒少 1 口（最少 1 口）。",penaltyMod:-1,pointsMul:1,freeSwap:false},
+    {text:m[1]+"！本輪罰酒多 1 口。",penaltyMod:1,pointsMul:1,freeSwap:false},
+    {text:m[2]+"！本輪完成挑戰的 ⭐ 積分加倍。",penaltyMod:0,pointsMul:2,freeSwap:false},
+    {text:m[3]+"！本輪每位輸家可以免費換一次題。",penaltyMod:0,pointsMul:1,freeSwap:true,swapLabel:m[3]}
+  ];
+}
+function questionPool(type){
+  var bank=bankOf(type),theme=state&&state.theme?state.theme:currentTheme;
+  return bank.map(function(q,i){return i;}).filter(function(i){
+    return !bank[i][2]||bank[i][2]===theme;
+  });
+}
+function physicalPool(){
+  var theme=state&&state.theme?state.theme:currentTheme;
+  return PHYSICAL_TASKS.filter(function(t){return !t.theme||t.theme===theme;});
+}
+function randomPhysicalTask(excludeText){
+  var pool=physicalPool(),task;
+  do{task=pool[Math.floor(Math.random()*pool.length)];}
+  while(pool.length>1&&excludeText&&task.text===excludeText);
+  return task;
+}
+
+/* ============ 題庫：[題目, 等級, 節日主題?] 1=普通級 2=保護級 3=限制級 ============ */
 var TRUTHS = [
   /* 普通級 */
-  ["今年聖誕節，你最想跟在場哪一位交換禮物？為什麼？",1],
-  ["在場的人裡面，誰最像聖誕老人？誰最像麋鹿？",1],
-  ["如果聖誕老人只能實現你一個願望，你許什麼？",1],
-  ["你最想收到什麼聖誕禮物？最怕收到什麼？",1],
+  ["今年聖誕節，你最想跟在場哪一位交換禮物？為什麼？",1,"xmas"],
+  ["在場的人裡面，誰最像聖誕老人？誰最像麋鹿？",1,"xmas"],
+  ["如果聖誕老人只能實現你一個願望，你許什麼？",1,"xmas"],
+  ["你最想收到什麼聖誕禮物？最怕收到什麼？",1,"xmas"],
   ["說出你今年最開心的一天，發生什麼事？",1],
   ["你手機裡最常用的一個 App 是什麼？一天開幾次？",1],
   ["今年你去過最喜歡的地方是哪裡？",1],
   ["你有什麼奇怪的小習慣，是別人不知道的？",1],
   ["在場誰最會唱歌？誰是音痴？指名道姓。",1],
-  ["你小時候相信聖誕老人到幾歲？怎麼發現真相的？",1],
+  ["你小時候相信聖誕老人到幾歲？怎麼發現真相的？",1,"xmas"],
   ["你最拿手的一道菜是什麼？敢煮給大家吃嗎？",1],
-  ["如果今晚可以瞬間移動到任何地方過聖誕，你去哪？",1],
+  ["如果今晚可以瞬間移動到任何地方過聖誕，你去哪？",1,"xmas"],
   ["你今年學到最有用的一個技能是什麼？",1],
   ["說一個你今年的小成就，值得被誇獎的那種。",1],
   ["你最怕的食物是什麼？為什麼？",1],
@@ -320,10 +507,10 @@ var TRUTHS = [
   ["你上一次說謊是什麼時候？對誰？",2],
   ["在場的人裡，誰喝醉最可怕？爆料一件他的事。",2],
   ["你做過最瘋狂的一次旅行決定是什麼？",2],
-  ["今年聖誕節，你最想對誰說一句真心話？現在說。",2],
+  ["今年聖誕節，你最想對誰說一句真心話？現在說。",2,"xmas"],
   ["你手機相簿裡最近一張捨不得刪的照片是什麼？秀給大家看。",2],
   ["你最近一次心動是對誰？發生什麼事？",2],
-  ["如果今晚只能帶一個人回家過聖誕，你選誰？",2],
+  ["如果今晚只能帶一個人回家過聖誕，你選誰？",2,"xmas"],
   ["你有沒有假裝喝醉過？為了什麼目的？",2],
   ["說出你最想刪掉的黑歷史照片或貼文。",2],
   ["今年你花最多錢的一筆是什麼？敢說金額嗎？",2],
@@ -342,27 +529,27 @@ var TRUTHS = [
   ["你有沒有夢過在場的某個人？夢到什麼？",3],
   ["說出你跟另一半（或前任）吵最兇的一次原因。",3],
   ["你手機裡有沒有前任的照片？為什麼還留著？",3],
-  ["如果可以跟一位名人過聖誕夜，你選誰？做什麼？",3],
+  ["如果可以跟一位名人過聖誕夜，你選誰？做什麼？",3,"xmas"],
   ["你有沒有收過讓你心跳加速的訊息？誰傳的？",3]
 ];
 var DARES = [
   /* 普通級 */
-  ["用聖誕老人的聲音，跟大家說一段聖誕祝福。",1],
+  ["用聖誕老人的聲音，跟大家說一段聖誕祝福。",1,"xmas"],
   ["模仿在場一個人喝醉的樣子，讓大家猜是誰。",1],
   ["用屁股在空中寫出你的名字。",1],
   ["打給媽媽或爸爸，大聲說「我愛你」。",1],
-  ["模仿麋鹿走路繞大家一圈，還要叫出聲。",1],
+  ["模仿麋鹿走路繞大家一圈，還要叫出聲。",1,"xmas"],
   ["跟在場一個人交換一件身上的配件，戴到遊戲結束。",1],
-  ["唱一首聖誕歌，邊唱邊跳，唱錯就重來。",1],
+  ["唱一首聖誕歌，邊唱邊跳，唱錯就重來。",1,"xmas"],
   ["閉上眼睛，讓主持人餵你吃一樣東西，猜是什麼。",1],
   ["用台語跟大家自我介紹 30 秒。",1],
   ["模仿一個你最討厭的名人，演 30 秒。",1],
-  ["讓左邊的人在你臉上畫一顆聖誕樹。",1],
-  ["用身體擺出聖誕樹的姿勢，維持 1 分鐘。",1],
-  ["對著窗外大喊「高雄聖誕快樂！」三次。",1],
+  ["讓左邊的人在你臉上畫一顆聖誕樹。",1,"xmas"],
+  ["用身體擺出聖誕樹的姿勢，維持 1 分鐘。",1,"xmas"],
+  ["對著窗外大喊「高雄聖誕快樂！」三次。",1,"xmas"],
   ["讓主持人在你額頭貼一張紙條，寫什麼都可以，戴到結束。",1],
   ["原地轉 10 圈，然後走直線給大家看。",1],
-  ["學聖誕老人笑「Ho Ho Ho」，笑到大家都笑為止。",1],
+  ["學聖誕老人笑「Ho Ho Ho」，笑到大家都笑為止。",1,"xmas"],
   /* 保護級 */
   ["跟右邊的人十指緊扣，維持到下一輪結束。",2],
   ["跟左邊的人深情對視 30 秒，不准笑。",2],
@@ -382,13 +569,13 @@ var DARES = [
   ["跟在場一個人合唱一首情歌副歌，要對看。",2],
   /* 限制級 */
   ["抱著在場一位異性，合照一張發限時動態。",3],
-  ["打給前任，說一句「聖誕快樂」就掛掉。",3],
+  ["打給前任，說一句「聖誕快樂」就掛掉。",3,"xmas"],
   ["把手機交給右邊的人，讓他看你最近的搜尋紀錄。",3],
   ["跳一段性感舞蹈，至少 20 秒。",3],
   ["餵在場一個人喝一口酒，要用最曖昧的方式。",3],
   ["把你的 IG 限時動態交給主持人發一則。",3],
   ["跟右邊的人交換手機，互看相簿 1 分鐘。",3],
-  ["用嘴巴叼著聖誕帽，傳給下一個人，不准用手。",3],
+  ["用嘴巴叼著聖誕帽，傳給下一個人，不准用手。",3,"xmas"],
   ["打給一個朋友，用哭腔說「我想你了」。",3],
   ["模仿你喝醉後打電話給前任的樣子。",3],
   ["用最性感的聲音唸出你的手機號碼。",3],
@@ -417,23 +604,23 @@ var PHYSICAL_TASKS = [
   {emoji:"🎲",text:"現場拿真骰子（或用手機骰子 App）各擲一次，點數最小的輸。"},
   {emoji:"🃏",text:"現場抽真撲克牌各一張，牌面最小的輸（A 最大）。"},
   {emoji:"🔴",text:"比誰先找到一樣紅色的東西拿在手上，最慢的輸。"},
-  {emoji:"🎄",text:"比誰先跟聖誕裝飾合照並秀給主持人看，最慢的輸。"},
+  {emoji:"🎄",theme:"xmas",text:"比誰先跟聖誕裝飾合照並秀給主持人看，最慢的輸。"},
   {emoji:"📱",text:"秀出手機電量，電量最低的輸（不准開省電模式裝可憐）。"},
   {emoji:"🧻",text:"吹衛生紙比久：把衛生紙吹在空中，掉下來最快的輸。"},
   {emoji:"🧊",text:"用筷子夾冰塊傳給下一個人，掉冰塊的人輸。"},
   {emoji:"✈️",text:"摺紙飛機比遠，飛最短的輸。"},
   {emoji:"🦩",text:"單腳站立閉眼睛，撐最短的輸。"},
-  {emoji:"🎤",text:"主持人唱聖誕歌一句，接下一句接最慢或接錯的輸。"},
+  {emoji:"🎤",theme:"xmas",text:"主持人唱聖誕歌一句，接下一句接最慢或接錯的輸。"},
   {emoji:"🥤",text:"疊杯子塔比高，30 秒內疊最矮的輸（倒了重來）。"},
   {emoji:"👃",text:"用鼻子把硬幣（或瓶蓋）推到桌子另一端，最慢的輸。"}
 ];
-var EVENTS = [
-  {text:"🎅 聖誕老人請客！本輪罰酒少 1 口（最少 1 口）。",penaltyMod:-1,pointsMul:1,freeSwap:false},
-  {text:"🦌 麋鹿搗蛋！本輪罰酒多 1 口。",penaltyMod:1,pointsMul:1,freeSwap:false},
-  {text:"🎁 禮物加碼！本輪完成挑戰的 ⭐ 積分加倍。",penaltyMod:0,pointsMul:2,freeSwap:false},
-  {text:"⛄ 雪人守護！本輪每位輸家可以免費換一次題。",penaltyMod:0,pointsMul:1,freeSwap:true}
-];
-var EMOJIS = ["🎄","🎅","🤶","🦌","⛄","🎁","🔔","⭐","🍺","🦊","🐱","🐶"];
+var EMOJIS = THEMES.party.emojis;
+/* 把各節日專屬題目併入題庫（第三欄標記主題，抽題時只抽通用題 + 當期節日題） */
+Object.keys(THEMES).forEach(function(k){
+  THEMES[k].truths.forEach(function(q){TRUTHS.push([q[0],q[1],k]);});
+  THEMES[k].dares.forEach(function(q){DARES.push([q[0],q[1],k]);});
+  THEMES[k].physical.forEach(function(t){PHYSICAL_TASKS.push({emoji:t.emoji,theme:k,text:t.text});});
+});
 var PCOLORS = ["#d7263d","#1f7a4d","#f2b33d","#2a9d8f","#7b5ea7","#e76f51","#4361ee","#ef476f","#06d6a0","#b5651d","#5e60ce","#c9184a"];
 var COLOR_CARDS = [
   {key:"red",label:"紅色",bg:"#d7263d"},{key:"gold",label:"金色",bg:"#f2b33d"},
@@ -447,7 +634,7 @@ var PEER_PREFIX = "muse-xmas-td-v1-";
 
 /* ============ 本機身分與設定 ============ */
 var myId = "p" + Math.random().toString(36).slice(2,10);
-var myName = "", myEmoji = "🎄", myAvatar = "";
+var myName = "", myEmoji = "🎉", myAvatar = "";
 var role = null;
 var peer = null, hostConn = null;
 var conns = {}, connPlayer = {};
@@ -482,7 +669,7 @@ function safeColor(c){
 function sanitizePlayer(p){
   if(!p||typeof p!=="object")return null;
   return {id:String(p.id||"").slice(0,40),name:String(p.name||"玩家").slice(0,10),
-    emoji:String(p.emoji||"🎄").slice(0,4),avatar:safeAvatar(p.avatar),
+    emoji:String(p.emoji||"🎉").slice(0,4),avatar:safeAvatar(p.avatar),
     color:safeColor(p.color),drinks:Math.max(0,parseInt(p.drinks,10)||0),
     points:Math.max(0,parseInt(p.points,10)||0),streak:Math.max(0,parseInt(p.streak,10)||0),
     online:!!p.online,isHost:!!p.isHost,isDemo:!!p.isDemo};
@@ -490,7 +677,7 @@ function sanitizePlayer(p){
 function avatarHtml(p,cls){
   var av=safeAvatar(p.avatar),col=safeColor(p.color);
   if(av) return '<span class="'+cls+'" style="background:'+col+'"><img src="'+av+'" alt=""></span>';
-  return '<span class="'+cls+'" style="background:'+col+'">'+esc(String(p.emoji||"🎄").slice(0,4))+'</span>';
+  return '<span class="'+cls+'" style="background:'+col+'">'+esc(String(p.emoji||"🎉").slice(0,4))+'</span>';
 }
 function levelBadge(level){
   var lv=LEVELS[level]||LEVELS[1];
@@ -508,40 +695,57 @@ function battleKey(){
   return state.round+"-"+state.battleRound+"-"+state.spinNonce+"-"+state.mode;
 }
 
-/* ============ 燈串 + 下雪 ============ */
+/* ============ 燈串 + 主題粒子 ============ */
+var setParticles;
 (function(){
   var cols=["#ff5d73","#f2b33d","#5fd598","#6ec6ff","#ff9ecb"];
   var html="";
   for(var i=0;i<18;i++) html+='<span class="bulb" style="background:'+cols[i%5]+';box-shadow:0 0 14px 3px '+cols[i%5]+';animation-delay:'+(i*0.13)+'s"></span>';
   $("lights").innerHTML=html;
-  var cv=$("snow"),ctx=cv.getContext("2d"),flakes=[];
+  var cv=$("snow"),ctx=cv.getContext("2d"),flakes=[],icons=["🎉"];
   function resize(){cv.width=innerWidth;cv.height=innerHeight;}
   resize();addEventListener("resize",resize);
-  for(var j=0;j<90;j++)flakes.push({x:Math.random(),y:Math.random(),r:1+Math.random()*2.6,s:.0006+Math.random()*.0016,d:Math.random()*6.28});
+  for(var j=0;j<70;j++)flakes.push({x:Math.random(),y:Math.random(),r:13+Math.random()*15,s:.0005+Math.random()*.0013,d:Math.random()*6.28,icon:j});
+  setParticles=function(list){icons=(list&&list.length)?list:["🎉"];};
   var reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   (function draw(t){
-    ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle="rgba(255,255,255,.85)";
+    ctx.clearRect(0,0,cv.width,cv.height);
+    var snowMode=icons.length===1&&icons[0]==="❄️";
     flakes.forEach(function(f){
-      if(!reduced){f.y+=f.s;f.x+=Math.sin(t/1600+f.d)*.00025;if(f.y>1.02){f.y=-.02;f.x=Math.random();}}
-      ctx.beginPath();ctx.arc(f.x*cv.width,f.y*cv.height,f.r,0,6.29);ctx.fill();
+      if(!reduced){f.y+=f.s;f.x+=Math.sin(t/1600+f.d)*.00025;if(f.y>1.05){f.y=-.05;f.x=Math.random();}}
+      if(snowMode){
+        ctx.fillStyle="rgba(255,255,255,.85)";
+        ctx.beginPath();ctx.arc(f.x*cv.width,f.y*cv.height,1+f.r/9,0,6.29);ctx.fill();
+      }else{
+        ctx.globalAlpha=.75;ctx.font=f.r+"px sans-serif";ctx.textAlign="center";
+        ctx.fillText(icons[f.icon%icons.length],f.x*cv.width,f.y*cv.height);
+        ctx.globalAlpha=1;
+      }
     });
     requestAnimationFrame(draw);
   })(0);
 })();
 
-/* ============ 入口：頭像 ============ */
+/* ============ 入口：頭像 + 主題選擇 ============ */
+var buildEmojiPick;
 (function(){
   var box=$("emojiPick");
-  EMOJIS.forEach(function(e){
-    var b=document.createElement("button");b.type="button";b.textContent=e;b.setAttribute("aria-label","選頭像 "+e);
-    if(e===myEmoji)b.classList.add("sel");
-    b.onclick=function(){
-      myEmoji=e;myAvatar="";
-      box.querySelectorAll("button").forEach(function(x){x.classList.remove("sel");});
-      b.classList.add("sel");$("avatarPreview").innerHTML=esc(e);
-    };
-    box.appendChild(b);
-  });
+  buildEmojiPick=function(){
+    var list=themeOf(currentTheme).emojis;
+    if(list.indexOf(myEmoji)<0&&!myAvatar)myEmoji=list[0];
+    box.innerHTML="";
+    list.forEach(function(e){
+      var b=document.createElement("button");b.type="button";b.textContent=e;b.setAttribute("aria-label","選頭像 "+e);
+      if(e===myEmoji&&!myAvatar)b.classList.add("sel");
+      b.onclick=function(){
+        myEmoji=e;myAvatar="";
+        box.querySelectorAll("button").forEach(function(x){x.classList.remove("sel");});
+        b.classList.add("sel");$("avatarPreview").innerHTML=esc(e);
+      };
+      box.appendChild(b);
+    });
+    if(!myAvatar)$("avatarPreview").innerHTML=esc(myEmoji);
+  };
   $("avatarFile").addEventListener("change",function(ev){
     var file=ev.target.files&&ev.target.files[0];if(!file)return;
     var img=new Image(),url=URL.createObjectURL(file);
@@ -557,11 +761,25 @@ function battleKey(){
     img.onerror=function(){showErr("照片讀不到，換一張試試，或先用表情頭像。");};
     img.src=url;
   });
+  /* 主題選擇：預設自動偵測最近的節日，主持人可手動覆寫 */
+  var sel=$("themeSel"),autoKey=detectTheme();
+  var opt=document.createElement("option");opt.value="auto";
+  opt.textContent="🤖 自動偵測（目前："+themeOf(autoKey).emoji+" "+themeOf(autoKey).label+"）";
+  sel.appendChild(opt);
+  Object.keys(THEMES).forEach(function(k){
+    var o=document.createElement("option");o.value=k;
+    o.textContent=THEMES[k].emoji+" "+THEMES[k].label;sel.appendChild(o);
+  });
+  sel.onchange=function(){
+    themeOverride=sel.value;
+    applyTheme(themeOverride==="auto"?detectTheme():themeOverride);
+  };
+  applyTheme(autoKey);
 })();
 
 function readProfile(){
   myName=$("myName").value.trim().replace(/\s+/g," ");
-  if(!myName){showErr("先取個名字吧，大家才知道你是誰 🎄");$("myName").focus();return false;}
+  if(!myName){showErr("先取個名字吧，大家才知道你是誰 🎉");$("myName").focus();return false;}
   clearErr();return true;
 }
 function makePlayer(isHost){
@@ -569,7 +787,7 @@ function makePlayer(isHost){
           drinks:0,points:0,streak:0,online:true,isHost:!!isHost,isDemo:false};
 }
 function freshState(code,hostPlayer){
-  return {roomCode:code,phase:"lobby",round:1,players:[hostPlayer],
+  return {roomCode:code,theme:currentTheme,phase:"lobby",round:1,players:[hostPlayer],
     pickCount:3,customCount:4,mode:"rps",maxLevel:3,questionMode:"picker",
     selectedIds:[],picks:{},losers:[],prevLosers:[],choices:{},cards:{},pickQueue:[],
     teams:{},physicalTask:null,reactionDelay:3000,deck:[],event:null,pointsAwarded:false,
@@ -617,11 +835,11 @@ $("demoBtn").onclick=function(){
   if(!readProfile())return;
   role="host";demoMode=true;
   state=freshState("試玩",makePlayer(true));
-  ["麋鹿小芬","聖誕阿哲","雪人小美"].forEach(function(n,i){
-    state.players.push({id:"demo"+i,name:uniqueDemoName(n),emoji:["🦌","🎅","⛄"][i],avatar:"",
+  themeOf(currentTheme).demo.slice(0,3).forEach(function(d,i){
+    state.players.push({id:"demo"+i,name:uniqueDemoName(d[0]),emoji:d[1],avatar:"",
       color:PCOLORS[i+1],drinks:0,points:0,streak:0,online:true,isHost:false,isDemo:true});
   });
-  enterGame();toast("示範玩家加入了，先玩一輪看看 🎄");
+  enterGame();toast("示範玩家加入了，先玩一輪看看 🎉");
 };
 $("joinBtn").onclick=function(){
   if(!readProfile())return;
@@ -644,8 +862,9 @@ $("joinBtn").onclick=function(){
     hostConn.on("data",function(msg){
       if(msg.type==="state"){
         if(!done){done=true;clearTimeout(timer);role="guest";demoMode=false;
-          btn.disabled=false;btn.textContent="加入房間";enterGame();toast("加入成功，聖誕快樂 🎉");}
+          btn.disabled=false;btn.textContent="加入房間";enterGame();toast("加入成功，"+themeOf(state&&state.theme?state.theme:currentTheme).greet+" 🎉");}
         state=msg.state;
+        if(state&&state.theme&&state.theme!==currentTheme)applyTheme(state.theme);
         if(state&&Array.isArray(state.players)){
           state.players=state.players.map(sanitizePlayer).filter(Boolean);
         }
@@ -677,7 +896,7 @@ function setupHostConn(conn){
       /* 同名檢查：房間裡已經有人用這個名字（在線上）就擋下 */
       var sameOnline=state.players.some(function(x){return x.online&&normName(x.name)===normName(p.name);});
       if(sameOnline){
-        conn.send({type:"reject",reason:"「"+p.name+"」這個名字已經有人用了，換一個名字再加入吧 🎄"});
+        conn.send({type:"reject",reason:"「"+p.name+"」這個名字已經有人用了，換一個名字再加入吧 🎉"});
         return;
       }
       /* 同名但離線：視為本人回來，拿回原本的位置和罰酒紀錄 */
@@ -755,14 +974,14 @@ function bankOf(type){return type==="truth"?TRUTHS:DARES;}
 function usedOf(type){return type==="truth"?state.usedTruth:state.usedDare;}
 function drawRandomCard(type,level){
   var bank=bankOf(type),used=usedOf(type);
-  var avail=bank.map(function(q,i){return i;}).filter(function(i){
+  var avail=questionPool(type).filter(function(i){
     return bank[i][1]===level&&used.indexOf(i)<0;
   });
   if(!avail.length){
     /* 這一級抽完了，重置這一級的已用紀錄 */
     var keep=used.filter(function(i){return bank[i][1]!==level;});
     used.length=0;keep.forEach(function(i){used.push(i);});
-    avail=bank.map(function(q,i){return i;}).filter(function(i){return bank[i][1]===level;});
+    avail=questionPool(type).filter(function(i){return bank[i][1]===level;});
   }
   var idx=avail[Math.floor(Math.random()*avail.length)];
   used.push(idx);
@@ -899,6 +1118,7 @@ function handleAction(pid,msg){
     }else{
       var bank=bankOf(ch.type),idx=parseInt(msg.index,10);
       if(isNaN(idx)||!bank[idx]||bank[idx][1]!==ch.level)return;
+      if(bank[idx][2]&&bank[idx][2]!==(state.theme||currentTheme))return;
       if(usedOf(ch.type).indexOf(idx)>=0)return;
       usedOf(ch.type).push(idx);
       card=makeCard(ch.type,ch.level,bank[idx][0],p.name,false);
@@ -914,7 +1134,7 @@ function handleAction(pid,msg){
   }else if(msg.type==="swap"&&state.phase==="card"&&state.cards[pid]&&!state.cards[pid].resolved){
     var old=state.cards[pid];
     if(old.freeSwap){
-      state.message=p.name+" 用雪人守護免費換題 ⛄";
+      state.message=p.name+" 用"+((state.event&&state.event.swapLabel)||"守護")+"免費換題 🎉";
     }else{
       p.drinks+=1;
       state.message=p.name+" 換題，喝 1 口 🍺";
@@ -956,7 +1176,7 @@ function initBattle(){
   state.reactionDelay=2200+Math.floor(Math.random()*3200);
   state.pointsAwarded=false;
   if(state.mode==="physical"&&!state.physicalTask){
-    state.physicalTask=PHYSICAL_TASKS[Math.floor(Math.random()*PHYSICAL_TASKS.length)];
+    state.physicalTask=randomPhysicalTask();
   }
 }
 function hostSpin(){
@@ -976,7 +1196,7 @@ function hostSpin(){
     });
   }
   /* 命運事件：三成機率觸發 */
-  state.event=Math.random()<0.3?EVENTS[Math.floor(Math.random()*EVENTS.length)]:null;
+  var _evs=themeEvents();state.event=Math.random()<0.3?_evs[Math.floor(Math.random()*_evs.length)]:null;
   initBattle();
   var firstIdx=act.findIndex(function(p){return p.id===state.selectedIds[0];});
   var seg=360/act.length,center=firstIdx*seg+seg/2;
@@ -1033,9 +1253,7 @@ function hostForceBattle(){
 }
 function hostNewPhysicalTask(){
   var cur=state.physicalTask;
-  do{
-    state.physicalTask=PHYSICAL_TASKS[Math.floor(Math.random()*PHYSICAL_TASKS.length)];
-  }while(cur&&state.physicalTask.text===cur.text);
+  state.physicalTask=randomPhysicalTask(cur&&cur.text);
   broadcast();render();
 }
 function hostNextRound(){
@@ -1049,8 +1267,9 @@ function hostNextRound(){
   broadcast();render();
 }
 function hostAddDemo(){
-  var names=["麋鹿小芬","聖誕阿哲","雪人小美","薑餅阿凱","鈴鐺小玉"];
-  var emojis=["🦌","🎅","⛄","🍪","🔔"];
+  var demoList=themeOf(state.theme||currentTheme).demo;
+  var names=demoList.map(function(d){return d[0];});
+  var emojis=demoList.map(function(d){return d[1];});
   var n=state.players.filter(function(p){return p.isDemo;}).length;
   if(n>=names.length||state.players.length>=12)return;
   state.players.push({id:"demo"+Date.now(),name:uniqueDemoName(names[n]),emoji:emojis[n],avatar:"",
@@ -1128,7 +1347,7 @@ function buildWheel(){
           +'<circle cx="'+ap[0].toFixed(1)+'" cy="'+ap[1].toFixed(1)+'" r="'+avaR+'" fill="none" stroke="#fff" stroke-width="3"/>';
       }else{
         html+='<circle cx="'+ap[0].toFixed(1)+'" cy="'+ap[1].toFixed(1)+'" r="'+avaR+'" fill="rgba(255,255,255,.92)"/>'
-          +'<text x="'+ap[0].toFixed(1)+'" y="'+(ap[1]+avaR*0.38).toFixed(1)+'" text-anchor="middle" font-size="'+(avaR*1.15)+'">'+esc(p.emoji||"🎄")+'</text>';
+          +'<text x="'+ap[0].toFixed(1)+'" y="'+(ap[1]+avaR*0.38).toFixed(1)+'" text-anchor="middle" font-size="'+(avaR*1.15)+'">'+esc(p.emoji||"🎉")+'</text>';
       }
       var fs=n>8?15:19;
       html+='<text x="'+tp[0].toFixed(1)+'" y="'+tp[1].toFixed(1)+'" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-weight="900" font-size="'+fs+'" style="paint-order:stroke;stroke:rgba(0,0,0,.45);stroke-width:4px" transform="rotate('+mid+' '+tp[0].toFixed(1)+' '+tp[1].toFixed(1)+')">'+esc(p.name)+'</text>';
@@ -1284,7 +1503,7 @@ function renderPanel(){
         +'<button class="btn-ghost" id="cheersBtn">🍺 全員乾杯</button>'
         +'<button class="btn-ghost" id="resetDrinksBtn">記錄歸零</button></div>';
     }else{
-      html+='<h2>🎄 等主持人轉盤</h2><p class="hint">你已經在房間裡了（目前 '+activePlayers().length+' 人）。盯著轉盤，被選中時在你的手機上出招。</p>'
+      html+='<h2>'+themeOf(state.theme||currentTheme).emoji+' 等主持人轉盤</h2><p class="hint">你已經在房間裡了（目前 '+activePlayers().length+' 人）。盯著轉盤，被選中時在你的手機上出招。</p>'
         +'<p class="hint" style="margin-top:10px;">本輪設定：<b style="color:var(--gold)">'+esc(settingsSummary())+"</b></p>"
         +'<p class="hint">玩法：轉盤抽人 → 決勝小遊戲 → 輸家選真心話／大冒險和等級，不敢就罰酒 🍺，完成拿 ⭐ 積分。</p>';
       if(state.questionMode==="picker"&&state.prevLosers.length){
@@ -1482,6 +1701,7 @@ function renderPanel(){
         +'<div class="qbank">'
         +bank.map(function(q,ix){
             if(q[1]!==tch.level)return "";
+            if(q[2]&&q[2]!==(state.theme||currentTheme))return "";
             var isUsed=used.indexOf(ix)>=0;
             return '<button data-pickq="'+ix+'" '+(isUsed?"disabled":"")+">"+esc(q[0])
               +(isUsed?' <span class="used-tag">（已用過）</span>':"")+"</button>";
@@ -1518,7 +1738,7 @@ function renderPanel(){
         html+='<div class="qbtns"><button class="btn-green" data-resolve="done" data-target="'+id+'">✅ 完成了</button>'
           +'<button class="btn-red" data-resolve="drink" data-target="'+id+'">🍺 不敢，喝 '+card.penalty+" 🍺</button></div>"
           +(mine?'<button class="swap-btn" data-swap="1">🔀 換一題'
-              +(card.freeSwap?"（雪人守護，免費 ⛄）":"（喝 1 🍺）")+"</button>":"");
+              +((card.freeSwap?"（"+esc((state.event&&state.event.swapLabel)||"守護")+"，免費）":"（喝 1 🍺）"))+"</button>":"");
       }else{
         html+='<p class="hint" style="color:#7a5c2e;margin-top:10px;position:relative;">等 '+esc(p.name)+" 完成或罰酒…</p>";
       }
@@ -1540,7 +1760,7 @@ function renderPanel(){
   var ch2=$("cheersBtn");if(ch2)ch2.onclick=hostCheers;
   var rd=$("resetDrinksBtn");if(rd)rd.onclick=function(){
     state.players.forEach(function(p){p.drinks=0;p.points=0;p.streak=0;});
-    broadcast();render();toast("記錄歸零，重新開始 🎄");
+    broadcast();render();toast("記錄歸零，重新開始 🎉");
   };
   document.querySelectorAll("[data-count]").forEach(function(b){
     b.onclick=function(){
@@ -1654,7 +1874,7 @@ function renderPanel(){
   var hrq=$("hostRandomQBtn");
   if(hrq)hrq.onclick=function(){
     var target=state.pickQueue[0],ch=state.choices[target],bank=bankOf(ch.type);
-    var opts=bank.map(function(q,ix){return ix;}).filter(function(ix){
+    var opts=questionPool(ch.type).filter(function(ix){
       return bank[ix][1]===ch.level&&usedOf(ch.type).indexOf(ix)<0;
     });
     if(opts.length){
