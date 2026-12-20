@@ -370,6 +370,5 @@ var COLOR_CARDS = [
   {key:"pink",label:"粉紅色",bg:"#ef476f"},{key:"purple",label:"紫色",bg:"#7b5ea7"}
 ];
 var RPS = {rock:{label:"石頭",hand:"✊"},scissors:{label:"剪刀",hand:"✌️"},paper:{label:"布",hand:"✋"}};
-var DICE_FACES = ["","⚀","⚁","⚂","⚃","⚄","⚅"];
 var SUITS = ["♠","♥","♦","♣"];
 var PEER_PREFIX = "muse-xmas-td-v1-";

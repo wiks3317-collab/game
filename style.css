@@ -245,7 +245,6 @@
   body,button,input,select,textarea,h1,h2,h3{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;}
   /* 數字炸彈 */
   .bomb-dice{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0;}
-  .bomb-die{font-size:40px;line-height:1;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.3);border-radius:14px;padding:4px 8px;}
   .bomb-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:12px 0;}
   .bomb-btns button{min-height:72px;font-size:24px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}
   .bomb-btns small{font-size:13px;font-weight:700;opacity:.9;}
@@ -275,3 +274,14 @@
   .mini-row button{flex:1 1 130px;}
   .mini-range{display:flex;gap:10px;align-items:center;justify-content:center;margin:12px 0;}
   .mini-range input{max-width:130px;text-align:center;}
+  /* CSS 骰面：白底圓角＋深色大圓點，1 點紅色大點 */
+  .die{display:inline-grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);background:linear-gradient(145deg,#ffffff,#e8e2d4);border:2px solid #b8ab8d;border-radius:18%;box-shadow:0 3px 8px rgba(0,0,0,.35),inset 0 -3px 6px rgba(0,0,0,.12);vertical-align:middle;flex:none;padding:12%;box-sizing:border-box;}
+  .die .pip{border-radius:50%;}
+  .die .pip.on{background:#22242a;width:88%;height:88%;margin:auto;box-shadow:inset 0 1px 2px rgba(0,0,0,.5);}
+  .die-one .pip.on{background:#d7263d;width:150%;height:150%;}
+  .die-lg{width:84px;height:84px;}
+  .die-md{width:52px;height:52px;}
+  .die-sm{width:34px;height:34px;border-width:1.5px;}
+  .die-xs{width:26px;height:26px;border-width:1.5px;}
+  .dice-row{display:inline-flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;vertical-align:middle;}
+  .seg button .die{margin-right:2px;}

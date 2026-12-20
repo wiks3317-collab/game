@@ -147,6 +147,18 @@ var reactionTimer = null, tapInterval = null;
 
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+/* CSS 繪製骰面：白底圓角方塊＋深色大圓點（1 點紅色大點，台灣骰子習慣），快速可判讀。
+   sizeClass: die-lg / die-md（預設）/ die-sm / die-xs */
+var DICE_PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function diceHTML(n,sizeClass){
+  n=Math.max(1,Math.min(6,n|0||1));
+  var cells="";
+  for(var i=0;i<9;i++)cells+='<span class="pip'+(DICE_PIPS[n].indexOf(i)>=0?" on":"")+'"></span>';
+  return '<span class="die '+(sizeClass||"die-md")+(n===1?" die-one":"")+'" role="img" aria-label="'+n+' 點">'+cells+"</span>";
+}
+function diceRowHTML(dice,sizeClass){
+  return '<span class="dice-row">'+dice.map(function(d){return diceHTML(d,sizeClass);}).join("")+"</span>";
+}
 function toast(msg,ms){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove("show");},ms||2600);}
 function showErr(msg){
   var e=$("entryErr");
@@ -2511,7 +2523,7 @@ function pickResultHtml(id,reveal){
     var c=COLOR_CARDS.filter(function(x){return x.key===pick;})[0];
     return '<span style="display:inline-block;width:22px;height:22px;border-radius:6px;background:'+c.bg+';border:2px solid #fff;vertical-align:-5px"></span> '+c.label;
   }
-  if(state.mode==="dice"||state.mode==="teamDice")return DICE_FACES[pick]+" "+pick+" 點";
+  if(state.mode==="dice"||state.mode==="teamDice")return diceHTML(pick,"die-sm")+" "+pick+" 點";
   if(state.mode==="poker"){
     var red=pick.suit===1||pick.suit===2;
     return '<span style="color:'+(red?"#ff8fa3":"#fdf6e3")+'">🃏 '+cardLabel(pick)+"</span>";
@@ -2789,7 +2801,7 @@ function renderPanel(){
         html+='<div class="big-display">🎲</div>'
           +'<button class="btn-gold big-btn draw-btn">擲骰子</button>';
       }else if(iAmIn){
-        html+='<div class="big-display">'+DICE_FACES[myPick]+"</div>"
+        html+='<div class="big-display">'+diceHTML(myPick,"die-lg")+"</div>"
           +'<p class="hint" style="text-align:center;">你擲到 <b style="color:var(--gold)">'+myPick+" 點</b>，等其他人擲完揭曉…</p>";
       }else html+='<p class="hint">你這輪沒被選中，看戲就好 🍿</p>';
     }else if(state.mode==="poker"){
@@ -3401,8 +3413,8 @@ function renderPanel(){
     if(li.alive.indexOf(myId)>=0){
       var myDice=role==="host"?(hostLiarDice[myId]||[]):myLiarDice;
       html+='<div class="qcard"><div class="qwho">🤫 你的骰子（不要給別人看）</div>'
-        +'<div class="qtext" style="text-align:center;font-size:34px;letter-spacing:.15em;">'
-        +myDice.map(function(d){return DICE_FACES[d];}).join("")+"</div></div>";
+        +'<div style="text-align:center;padding:8px 0 2px;">'+diceRowHTML(myDice,"die-md")
+        +'<div class="hint" style="margin-top:6px;">'+myDice.slice().sort(function(a,b){return a-b;}).join("、")+' 點</div></div></div>';
     }
     html+='<div class="battle-list">'+state.selectedIds.map(function(id){
         var p=playerById(id),alive=li.alive.indexOf(id)>=0;
@@ -3411,7 +3423,7 @@ function renderPanel(){
           +'<span class="grow">'+esc(p.name)+(id===myId?"（你）":"")
           +(li.stage==="bid"&&id===liTurn?" 👈 喊價中":"")+"</span>"
           +'<span class="res" style="font-size:16px;">'
-          +(rev?rev.map(function(d){return DICE_FACES[d];}).join("")
+          +(rev?diceRowHTML(rev,"die-sm")
             :"🎲×"+li.diceCount[id])
           +"</span></div>";
       }).join("")+"</div>";
@@ -3437,7 +3449,7 @@ function renderPanel(){
         +'<label class="lab">喊幾點？</label><div class="seg seg-3">'
         +[1,2,3,4,5,6].map(function(f){
             return '<button data-liarface="'+f+'" class="'+(liarSel.face===f?"sel":"")+'">'
-              +DICE_FACES[f]+" "+f+"</button>";
+              +diceHTML(f,"die-xs")+" "+f+" 點</button>";
           }).join("")+"</div>"
         +'<button class="btn-gold big-btn" id="liarBidBtn">喊：至少 '+liarSel.qty+" 顆 "+liarSel.face+"</button>";
     }else if(li.stage==="bid"){
@@ -3457,7 +3469,7 @@ function renderPanel(){
 }else if(state.phase==="diceBomb"&&state.diceBomb){
     var db=state.diceBomb,dbTurn=diceBombCurrentId(),dbP=playerById(dbTurn);
     html+="<h2>🎲💣 擲骰子數字炸彈（第 "+db.round+" 局）</h2>"
-      +'<div class="bomb-dice">'+db.dice.map(function(d){return '<span class="bomb-die">'+DICE_FACES[d]+"</span>";}).join("")+"</div>"
+      +'<div class="bomb-dice">'+db.dice.map(function(d){return diceHTML(d,"die-md");}).join("")+"</div>"
       +'<p class="hint" style="text-align:center;">'+db.diceCount+" 顆骰子總點數 <b style=\"color:var(--gold)\">"
       +db.target+"</b> 就是炸彈 💣</p>"
       +'<div class="big-display">'+db.current+"</div>";
@@ -3992,7 +4004,7 @@ function miniDice(body){
     var iv=setInterval(function(){
       var dice=[],total=0;
       for(var i=0;i<count;i++){var d=1+Math.floor(Math.random()*6);dice.push(d);total+=d;}
-      facesEl.textContent=dice.map(function(d){return DICE_FACES[d];}).join("");
+      facesEl.innerHTML=dice.map(function(d){return diceHTML(d,"die-lg");}).join("");
       ticks++;
       if(ticks>=10){
         clearInterval(iv);
