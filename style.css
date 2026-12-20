@@ -3,7 +3,7 @@
    --bg / --card-bg / --text / --text-muted / --border / --surface-muted /
    --primary / --on-primary / --accent / --danger / --font-* / --radius-*。
    節日主題（data.js THEMES）以 inline style 覆寫下方的遊戲專屬變數
-   （--panel/--gold/--muted/--line/--glow*/--accent1/2 等），
+   （--panel/--gold/--muted/--line/--glow 系列/--accent1/2 等），
    統一 token 以 var() 映射過去，主題切換時自動跟隨，不需改 JS。 */
   :root{
     color-scheme:dark;
