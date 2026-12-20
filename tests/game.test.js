@@ -4,7 +4,13 @@
 const fs = require('fs');
 const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+// index.html 已拆分：把 data.js/app.js 內嵌回來給 jsdom（jsdom 不載本地外部檔）
+let html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+for (const f of ['data.js', 'app.js']) {
+  const code = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  html = html.replace('<script src="' + f + '"></script>',
+    '<script>\n' + code.replace(/<\/script>/g, '<\\/script>') + '\n</script>');
+}
 let pass = 0, fail = 0;
 function ok(name, cond) {
   if (cond) { pass++; console.log('PASS', name); }
@@ -92,6 +98,40 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   w.eval('hostGameType="td";hostSpin();');
   await sleep(4200);
   ok('td spin reaches choose', w.state.phase === 'choose');
+
+
+  // 8. 主持人快照：存/讀/過期/秘密不入存/降級
+  w.eval(`demoMode=false;state.roomCode="123456";state.phase="undercover";
+    hostUcWords={};hostUcWords[myId]="秘密詞XYZ";hostLiarDice={};hostLiarDice[myId]=[6,6,6];
+    saveSnapshot();`);
+  const raw = w.localStorage.getItem('party-host-snapshot');
+  ok('snapshot saved', !!raw);
+  ok('snapshot has no secrets', raw && !raw.includes('秘密詞XYZ')
+     && !raw.includes('hostUcWords') && !raw.includes('hostLiarDice'));
+  const snap = w.eval('readSnapshot()');
+  ok('snapshot readable', !!snap && snap.code === '123456'
+     && snap.state.players.length === w.state.players.length);
+  ok('secret phase downgrades', w.eval(
+    'downgradeRestoredState({phase:"undercover",selectedIds:["x"],uc:{}})') === true);
+  ok('lobby phase kept', w.eval(
+    'downgradeRestoredState({phase:"lobby"})') === false);
+  ok('elim spinning reset', w.eval(
+    '(function(){var st={phase:"elim",elim:{spinning:true}};'
+    + 'downgradeRestoredState(st);return st.elim.spinning===false;})()'));
+  // 過期清除
+  w.eval(`(function(){var s=JSON.parse(localStorage.getItem(SNAP_KEY));
+    s.savedAt=Date.now()-7*60*60*1000;
+    localStorage.setItem(SNAP_KEY,JSON.stringify(s));})();`);
+  ok('expired snapshot cleared', w.eval('readSnapshot()') === null
+     && w.localStorage.getItem('party-host-snapshot') === null);
+  // 恢復入口顯示
+  w.eval('saveSnapshot();showRestoreBox();');
+  ok('restore box shows', !w.document.getElementById('restoreBox').hidden
+     && w.document.getElementById('restoreText').textContent.includes('123456'));
+  w.eval('clearSnapshot();showRestoreBox();');
+  ok('discard hides restore box',
+     w.document.getElementById('restoreBox').hidden);
+  w.eval('demoMode=true;state.roomCode="試玩";');
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
