@@ -27,6 +27,15 @@ const dom = new JSDOM(html, {
 });
 const w = dom.window;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 輪詢等待條件成立，避免固定 sleep 在負載下等不到計時器造成 flaky
+async function waitFor(cond, timeout = 8000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    try { if (cond()) return true; } catch (e) {}
+    await sleep(25);
+  }
+  try { return !!cond(); } catch (e) { return false; }
+}
 (async () => {
   await sleep(300);
   ok('auto random name', /^玩家\d{3}$/.test(w.document.getElementById('myName').value));
@@ -97,8 +106,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // demoAuto 仍可玩：td 轉盤
   w.eval('hostGameType="td";hostSpin();');
-  await sleep(4200);
-  ok('td spin reaches choose', w.state.phase === 'choose');
+  ok('td spin reaches choose', await waitFor(() => w.state.phase === 'choose', 15000));
 
 
   // 8. 主持人快照：存/讀/過期/秘密不入存/降級
@@ -345,16 +353,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     `handleAction("${id}",{type:"pick",value:"${id === w.myId ? 'rock' : 'scissors'}"});`));
   ok('battle result schedules auto penalty', w.state.phase === 'battleResult'
      && w.state.nextAt > Date.now() && w.state.losers.length === contIds.length - 1);
-  await sleep(180);
-  ok('battle auto enters penalty', w.state.phase === 'choose');
+  ok('battle auto enters penalty', await waitFor(() => w.state.phase === 'choose'));
   w.state.losers.slice().forEach(id =>
     w.eval(`handleAction("${id}",{type:"choose",value:"truth"});`));
-  await sleep(50);
-  ok('battle penalty cards dealt', w.state.phase === 'card');
+  ok('battle penalty cards dealt', await waitFor(() => w.state.phase === 'card'));
   w.state.losers.slice().forEach(id =>
     w.eval(`handleAction(myId,{type:"resolve",how:"done",target:"${id}"});`));
-  await sleep(180);
-  ok('battle auto next round same game/participants', w.state.phase === 'battle'
+  ok('battle auto next round same game/participants', await waitFor(() => w.state.phase === 'battle'
+     && w.state.round === contRound + 1) && w.state.phase === 'battle'
      && w.state.mode === 'rps'
      && JSON.stringify(w.state.selectedIds) === JSON.stringify(contIds)
      && w.state.round === contRound + 1);
@@ -370,8 +376,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   w.eval('handleAction(pwCurrentId(),{type:"pwGuess",value:hostPwSecret});');
   ok('party result schedules auto next', w.state.phase === 'partyResult'
      && w.state.nextAt > Date.now());
-  await sleep(180);
-  ok('party auto next round same game/participants', w.state.phase === 'password'
+  ok('party auto next round same game/participants', await waitFor(() => w.state.phase === 'password'
+     && w.state.round === pwRound + 1) && w.state.phase === 'password'
      && JSON.stringify(w.state.selectedIds) === JSON.stringify(pwIds)
      && w.state.round === pwRound + 1);
   w.eval('hostEndGame();hostPenaltyTd=true;');
@@ -382,14 +388,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   w.eval('state.diceBomb.current=state.diceBomb.target-1;render();');
   const bombTurn = w.eval('diceBombCurrentId()');
   w.eval(`handleAction("${bombTurn}",{type:"bombCount",value:1});`);
-  await sleep(180);
-  ok('bomb auto enters penalty', w.state.phase === 'choose'
+  ok('bomb auto enters penalty', await waitFor(() => w.state.phase === 'choose')
+     && w.state.phase === 'choose'
      && w.state.losers.includes(bombTurn));
   w.eval(`handleAction("${bombTurn}",{type:"choose",value:"dare"});`);
   await sleep(50);
   w.eval(`handleAction(myId,{type:"resolve",how:"drink",target:"${bombTurn}"});`);
-  await sleep(180);
-  ok('bomb auto next round loser starts', w.state.phase === 'diceBomb'
+  const bombNext = await waitFor(() => w.state.phase === 'diceBomb'
+     && w.state.diceBomb && w.state.diceBomb.round === 2);
+  ok('bomb auto next round loser starts', bombNext && w.state.phase === 'diceBomb'
      && w.state.diceBomb.stage === 'play' && w.state.diceBomb.round === 2
      && w.eval('diceBombCurrentId()') === bombTurn);
   w.eval('hostEndGame();');
