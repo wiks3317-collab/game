@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#123528"/>
+      <stop offset="1" stop-color="#071a12"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <g transform="translate(300,315)">
+    <circle r="215" fill="none" stroke="#f2b33d" stroke-width="10"/>
+    <path d="M0 0 L0 -205 A205 205 0 0 1 177 102 Z" fill="#d7263d"/>
+    <path d="M0 0 L177 102 A205 205 0 0 1 -177 102 Z" fill="#1f7a4d"/>
+    <path d="M0 0 L-177 102 A205 205 0 0 1 0 -205 Z" fill="#f2b33d"/>
+    <circle r="52" fill="#fdf6e3"/>
+    <text y="22" text-anchor="middle" font-size="56">🎉</text>
+  </g>
+  <text x="600" y="250" font-family="'Noto Sans TC',sans-serif" font-size="84" font-weight="900" fill="#fdf6e3">派對遊戲大集合</text>
+  <text x="600" y="340" font-family="'Noto Sans TC',sans-serif" font-size="40" font-weight="700" fill="#f2b33d">22 種連線派對遊戲</text>
+  <text x="600" y="415" font-family="'Noto Sans TC',sans-serif" font-size="34" fill="#b9d3c2">真心話大冒險 · 誰是臥底 · 吹牛大王</text>
+  <text x="600" y="475" font-family="'Noto Sans TC',sans-serif" font-size="34" fill="#b9d3c2">輸入 6 位數字房間碼就能加入</text>
+</svg>
