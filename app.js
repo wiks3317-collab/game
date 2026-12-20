@@ -87,7 +87,12 @@ var lastSpinNonce = 0, wheelSig = "", toastTimer = null, lastVibeKey = "";
 var hostPickCount = 3, hostCustomCount = 4, hostMode = "rps";
 var hostQuestionMode = "picker", hostGameType = "td", hostSevenBase = 7, hostLiarDicePer = 5, hostLiarWild = false;
 var hostPenaltyTd = true; /* 輸家玩真心話大冒險開關 */
-var hostCustomQMode = "bank", hostQCount = 5; /* quiz/either 題目來源與題數 */
+var hostCustomQMode = "bank", hostQCount = 10; /* quiz/either 題目來源與總題數 */
+var hostQCountMode = "total", hostQPer = 1; /* 計數方式：total 總題數（保底1題+先搶先贏）/ per 每人題數 */
+function qTargetCount(n){
+  return hostQCountMode==="per"?hostQPer*n:Math.max(hostQCount,n);
+}
+function qPerCap(){return hostQCountMode==="per"?hostQPer:5;}
 var hostCustomQs = [], hostQQueue = []; /* 玩家投稿與待出題佇列（host-local，答案不 broadcast） */
 var hostPartCount = "all", hostDesignated = {}; /* 參加人數與指定必參加 */
 var hostPendingParticipants = null;
@@ -278,10 +283,9 @@ var buildEmojiPick;
 (function(){
   try{
     var saved=JSON.parse(localStorage.getItem("party-profile")||"null");
-    /* 自動帶入隨機名字，快速進入；有舊名字優先用舊的 */
+    /* 每次進入一律帶入新的隨機名字「玩家XXX」，可自行修改（不讀舊名字，避免舊名覆蓋） */
     $("myName").value="玩家"+(100+Math.floor(Math.random()*900));
     if(saved){
-      if(saved.name)$("myName").value=saved.name;
       if(saved.emoji)myEmoji=saved.emoji;
       if(saved.avatar&&safeAvatar(saved.avatar)){myAvatar=saved.avatar;
         $("avatarPreview").innerHTML='<img src='+myAvatar+' alt="我的大頭貼">';}
@@ -355,7 +359,7 @@ function saveSnapshot(){
         questionMode:hostQuestionMode,gameType:hostGameType,sevenBase:hostSevenBase,
         liarDicePer:hostLiarDicePer,liarWild:hostLiarWild,penaltyTd:hostPenaltyTd,
         partCount:hostPartCount,designated:hostDesignated,
-        customQMode:hostCustomQMode,qCount:hostQCount},
+        customQMode:hostCustomQMode,qCount:hostQCount,qCountMode:hostQCountMode,qPer:hostQPer},
       used:hostUsed};
     delete snap.state.serverNow;
     try{localStorage.setItem(SNAP_KEY,JSON.stringify(snap));}
@@ -421,7 +425,7 @@ function restoreSnapshot(){
       hostLiarDicePer=st.liarDicePer||5;hostLiarWild=!!st.liarWild;
       hostPenaltyTd=st.penaltyTd!==false;hostPartCount=st.partCount||"all";
       hostDesignated=st.designated||{};
-      hostCustomQMode=st.customQMode||"bank";hostQCount=st.qCount||5;
+      hostCustomQMode=st.customQMode||"bank";hostQCount=st.qCount||10;hostQCountMode=st.qCountMode||"total";hostQPer=st.qPer||1;
       if(snap.used)hostUsed=snap.used;
       /* 清空秘密（本來就沒存，確保不殘留上一場的） */
       hostPwSecret=0;hostUcWords={};hostUcSpies=[];hostEitherVotes={};
@@ -1155,8 +1159,8 @@ function startKingRound(){
 function handleSubmitCustomQ(pid,msg){
   var obj=state.phase==="quiz"?state.quiz:state.either;
   if(!obj||obj.stage!=="submit"||state.selectedIds.indexOf(pid)<0)return;
-  if(hostCustomQs.filter(function(x){return x.pid===pid;}).length>=5)return;
-  if(hostCustomQs.length>=60)return;
+  if(hostCustomQs.filter(function(x){return x.pid===pid;}).length>=qPerCap())return;
+  if(hostCustomQs.length>=100)return;
   var clean=function(v,n){return String(v||"").trim().replace(/\s+/g," ").slice(0,n);};
   if(state.phase==="quiz"){
     var q=clean(msg.q,60),ans=clean(msg.answer,20),
@@ -1178,13 +1182,23 @@ function handleSubmitCustomQ(pid,msg){
 function hostStartCustomQs(){
   var obj=state.phase==="quiz"?state.quiz:state.either;
   if(!obj||obj.stage!=="submit")return;
-  var subs=shuffle(hostCustomQs);
+  var subs=hostCustomQs.slice(); /* 保留投稿順序（先搶先贏） */
   if(hostCustomQMode==="custom"&&!subs.length){
     toast("還沒有人投稿，先等大家出題 ✍️");return;
   }
-  hostQQueue=subs.slice(0,hostQCount);
+  var target=qTargetCount(state.selectedIds.length);
+  if(hostQCountMode==="per"){
+    hostQQueue=subs.slice(); /* 每人上限已在投稿時把關 */
+  }else{
+    /* 每人第 1 題保底採用，其餘依投稿順序先搶先贏補滿總數 */
+    var seen={},firsts=[],rest=[];
+    subs.forEach(function(x){
+      if(!seen[x.pid]){seen[x.pid]=true;firsts.push(x);}else rest.push(x);
+    });
+    hostQQueue=firsts.concat(rest).slice(0,target);
+  }
   if(hostCustomQMode==="mix"){
-    while(hostQQueue.length<hostQCount){
+    while(hostQQueue.length<target){
       if(state.phase==="quiz"){
         var bq=pickUnused(QUIZ_QS,"quiz");
         hostQQueue.push({pid:null,q:bq[0],
@@ -1193,8 +1207,8 @@ function hostStartCustomQs(){
         hostQQueue.push({pid:null,q:pickUnused(EITHER_QS,"either")});
       }
     }
-    hostQQueue=shuffle(hostQQueue);
   }
+  hostQQueue=shuffle(hostQQueue); /* 出題順序洗牌，採用名單不變 */
   obj.total=hostQQueue.length;obj.round=0;
   if(state.phase==="quiz")hostQuizNext();else hostEitherNext();
 }
@@ -1745,11 +1759,12 @@ function startGameWith(participants){
     if(act.length<3){toast("二選一至少要 3 個人 🤔");return;}
     hostEitherVotes={};hostCustomQs=[];hostQQueue=[];
     if(hostCustomQMode!=="bank"){
-      state.either={q:null,stage:"submit",total:hostQCount,submittedIds:[],
+      state.either={q:null,stage:"submit",total:qTargetCount(state.selectedIds.length),submittedIds:[],
         submitCount:0,authorId:null,votedIds:[],result:null,round:0};
       state.phase="either";
-      state.message="二選一玩家出題時間 ✍️ 每人投稿二選一題目，目標 "
-        +hostQCount+" 題，主持人按開始投票！";
+      state.message="二選一玩家出題時間 ✍️ "
+        +(hostQCountMode==="per"?"每人出 "+hostQPer+" 題":"每人保底 1 題，其餘先搶先贏")
+        +"，目標 "+state.either.total+" 題，主持人按開始投票！";
     }else{
       state.either={q:pickUnused(EITHER_QS,"either"),total:0,authorId:null,
         stage:"vote",votedIds:[],result:null,round:1};
@@ -1781,11 +1796,12 @@ function startGameWith(participants){
     if(act.length<2){toast("冷知識搶答至少要 2 個人 🧠");return;}
     hostCustomQs=[];hostQQueue=[];
     if(hostCustomQMode!=="bank"){
-      state.quiz={round:0,total:hostQCount,stage:"submit",submittedIds:[],
+      state.quiz={round:0,total:qTargetCount(state.selectedIds.length),stage:"submit",submittedIds:[],
         submitCount:0,authorId:null,q:"",opts:[],answers:{},result:null};
       state.phase="quiz";
-      state.message="冷知識玩家出題時間 ✍️ 每人投稿題目與選項，目標 "
-        +hostQCount+" 題，主持人按開始搶答！";
+      state.message="冷知識玩家出題時間 ✍️ "
+        +(hostQCountMode==="per"?"每人出 "+hostQPer+" 題":"每人保底 1 題，其餘先搶先贏")
+        +"，目標 "+state.quiz.total+" 題，主持人按開始搶答！";
       broadcast();render();demoAuto();
       return;
     }
@@ -1938,7 +1954,7 @@ function syncSettings(){
   state.mode=isBattleGame(hostGameType)?hostGameType:hostMode;
   state.questionMode=hostQuestionMode;state.gameType=hostGameType;
   state.penaltyTd=hostPenaltyTd;
-  state.customQMode=hostCustomQMode;state.qCount=hostQCount;
+  state.customQMode=hostCustomQMode;state.qCount=hostQCount;state.qCountMode=hostQCountMode;state.qPer=hostQPer;
   broadcast();
 }
 function effectiveCount(act){
@@ -2473,16 +2489,27 @@ function renderPanel(){
           +'<button data-qsrc="custom" class="'+(hostCustomQMode==="custom"?"sel":"")+'">✍️ 玩家出題</button>'
           +'<button data-qsrc="mix" class="'+(hostCustomQMode==="mix"?"sel":"")+'">🔀 混合補足</button></div>';
         if(hostCustomQMode!=="bank"){
-          html+='<label class="lab" style="margin-top:12px;">題目數量</label><div class="seg seg-3">'
-            +[3,5,10].map(function(n){
-              return '<button data-qcount="'+n+'" class="'+(hostQCount===n?"sel":"")+'">'+n+' 題</button>';
-            }).join("")+"</div>"
-            +'<p class="hint">開始後先進入出題階段，每位參加玩家都可投稿'
-            +(hostCustomQMode==="mix"
-              ?"；投稿不足時題庫補滿 "+hostQCount+" 題，投稿太多隨機抽。"
-              :"；投稿太多隨機抽 "+hostQCount+" 題，不足就以投稿數為準。")
-            +(hostGameType==="quiz"?"出題者不答自己的題，有人答對出題者 +2 ⭐。":"")
-            +"</p>";
+          html+='<label class="lab" style="margin-top:12px;">題數計算方式</label><div class="seg seg-2">'
+            +'<button data-qcountmode="per" class="'+(hostQCountMode==="per"?"sel":"")+'">👥 每人題數</button>'
+            +'<button data-qcountmode="total" class="'+(hostQCountMode==="total"?"sel":"")+'">🎯 總題數</button></div>';
+          if(hostQCountMode==="per"){
+            html+='<label class="lab" style="margin-top:12px;">每人出幾題？</label><div class="seg seg-3">'
+              +[1,2,3].map(function(n){
+                return '<button data-qper="'+n+'" class="'+(hostQPer===n?"sel":"")+'">每人 '+n+' 題</button>';
+              }).join("")+"</div>"
+              +'<p class="hint">每位參加玩家各出 '+hostQPer+' 題，總題數＝'+hostQPer+' × 參加人數。'
+              +(hostCustomQMode==="mix"?"有人沒出滿時題庫補足。":"有人沒出就以實際投稿數為準。")
+              +(hostGameType==="quiz"?"出題者不答自己的題，有人答對出題者 +2 ⭐。":"")+"</p>";
+          }else{
+            html+='<label class="lab" style="margin-top:12px;">總共幾題？</label><div class="seg seg-4">'
+              +[5,10,15,20].map(function(n){
+                return '<button data-qcount="'+n+'" class="'+(hostQCount===n?"sel":"")+'">'+n+' 題</button>';
+              }).join("")+"</div>"
+              +'<p class="hint">每人保底 1 題一定被採用（人數比總題數多時以人數為準），'
+              +"其餘名額先搶先贏：投稿快的人可以多出幾題被採用（每人最多投 5 題）。"
+              +(hostCustomQMode==="mix"?"投稿不足時題庫補滿。":"投稿不足就以實際投稿數為準。")
+              +(hostGameType==="quiz"?"出題者不答自己的題，有人答對出題者 +2 ⭐。":"")+"</p>";
+          }
         }
       }
       html+='<label class="lab" style="margin-top:14px;">輸家懲罰</label><div class="seg seg-2">'
@@ -2871,7 +2898,10 @@ function renderPanel(){
           +'<label class="lab">選項 B</label>'
           +'<input type="text" id="customEitherB" maxlength="20" placeholder="例如：狗派" autocomplete="off">'
           +'<button class="btn-gold big-btn" id="submitEitherQBtn">投稿這一題 ✍️</button>'
-          +'<p class="hint">可以投稿多題（每人最多 5 題），題目會匿名隨機出現。</p>';
+          +'<p class="hint">'
+          +(state.qCountMode==="per"?"每人出 "+(state.qPer||1)+" 題。"
+            :"每人保底 1 題，其餘先搶先贏（每人最多投 5 題，投得快可多被採用）。")
+          +"題目會匿名隨機出現。</p>";
       }else html+='<p class="hint">你這場沒參加，看大家出題 🍿</p>';
       if(isHost)html+='<button class="btn-red big-btn" id="startEitherQBtn">▶️ 開始投票（'
         +e2.submitCount+" 題已投稿）</button>"
@@ -3037,7 +3067,10 @@ function renderPanel(){
           +'<label class="lab">❌ 錯誤選項 2</label>'
           +'<input type="text" id="customQWrong2" maxlength="20" placeholder="阿里山" autocomplete="off">'
           +'<button class="btn-gold big-btn" id="submitQuizQBtn">投稿這一題 ✍️</button>'
-          +'<p class="hint">可以投稿多題（每人最多 5 題）；答案只有主持人裝置知道，不會外洩。出題者不答自己的題，有人答對 +2 ⭐。</p>';
+          +'<p class="hint">'
+          +(state.qCountMode==="per"?"每人出 "+(state.qPer||1)+" 題。"
+            :"每人保底 1 題，其餘先搶先贏（每人最多投 5 題，投得快可多被採用）。")
+          +"答案只有主持人裝置知道，不會外洩。出題者不答自己的題，有人答對 +2 ⭐。</p>";
       }else html+='<p class="hint">你這場沒參加，看大家出題 🍿</p>';
       if(isHost)html+='<button class="btn-red big-btn" id="startQuizQBtn">▶️ 開始搶答（'
         +qz.submitCount+" 題已投稿）</button>"
@@ -3333,7 +3366,13 @@ function renderPanel(){
     b.onclick=function(){hostCustomQMode=b.getAttribute("data-qsrc");syncSettings();renderPanel();};
   });
   document.querySelectorAll("[data-qcount]").forEach(function(b){
-    b.onclick=function(){hostQCount=parseInt(b.getAttribute("data-qcount"),10)||5;syncSettings();renderPanel();};
+    b.onclick=function(){hostQCount=parseInt(b.getAttribute("data-qcount"),10)||10;syncSettings();renderPanel();};
+  });
+  document.querySelectorAll("[data-qcountmode]").forEach(function(b){
+    b.onclick=function(){hostQCountMode=b.getAttribute("data-qcountmode");syncSettings();renderPanel();};
+  });
+  document.querySelectorAll("[data-qper]").forEach(function(b){
+    b.onclick=function(){hostQPer=parseInt(b.getAttribute("data-qper"),10)||1;syncSettings();renderPanel();};
   });
   var submitCQ=$("submitQuizQBtn")||$("submitEitherQBtn");
   if(submitCQ)submitCQ.onclick=function(){

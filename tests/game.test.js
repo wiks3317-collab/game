@@ -8,7 +8,7 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 let html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 for (const f of ['data.js', 'app.js']) {
   const code = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  html = html.replace('<script src="' + f + '"></script>',
+  html = html.replace(new RegExp('<script src="' + f.replace('.', '\\.') + '(\\?[^"]*)?"></script>'),
     '<script>\n' + code.replace(/<\/script>/g, '<\\/script>') + '\n</script>');
 }
 let pass = 0, fail = 0;
@@ -135,17 +135,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   w.eval('demoMode=true;state.roomCode="試玩";');
 
   // 玩家自主出題：quiz custom 流程（demoAuto 自動投稿、出題者跳過作答）
-  w.eval('hostCustomQMode="custom";hostQCount=3;hostGameType="quiz";hostStartParty();');
+  w.eval('hostCustomQMode="custom";hostQCountMode="total";hostQCount=3;hostGameType="quiz";hostStartParty();');
   await sleep(2800); // demoAuto 延遲 900+i*650ms
   ok('quiz submit stage', w.state.phase === 'quiz' && w.state.quiz.stage === 'submit');
   ok('demo auto submitted', w.state.quiz.submitCount >= 3
      && w.state.quiz.submittedIds.length >= 3);
   ok('quiz answer not in state', !JSON.stringify(w.state).includes('玉山')
      || w.state.quiz.stage === 'submit');
-  w.eval('hostStartCustomQs();');
+  w.eval('handleSubmitCustomQ(myId,{q:"主持人題",answer:"甲",wrong1:"乙",wrong2:"丙"});hostStartCustomQs();');
   await sleep(100);
-  ok('quiz custom started', w.state.quiz.stage === 'answer' && w.state.quiz.total === 3);
-  for (let round = 0; round < 3; round++) {
+  ok('quiz custom started (guarantee>total)', w.state.quiz.stage === 'answer' && w.state.quiz.total === 4);
+  for (let round = 0; round < 4; round++) {
     const author = w.state.quiz.authorId;
     const ans = w.eval('hostQuizAnswer');
     w.state.selectedIds.filter(id => id !== author).forEach(id => {
@@ -155,13 +155,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok('quiz round ' + (round + 1) + ' revealed, author skipped',
        w.state.quiz.stage === 'reveal'
        && (author === null || w.state.quiz.answers[author] === undefined));
-    if (round < 2) w.eval('hostQuizNext();');
+    if (round < 3) w.eval('hostQuizNext();');
   }
-  ok('quiz custom finished 3 rounds', w.state.quiz.round === 3);
+  ok('quiz custom finished 4 rounds', w.state.quiz.round === 4);
   w.eval('hostNextRound();');
 
   // either mix：投稿不足題庫補滿
-  w.eval('hostCustomQMode="mix";hostQCount=5;hostGameType="either";hostStartParty();');
+  w.eval('hostCustomQMode="mix";hostQCountMode="total";hostQCount=5;hostGameType="either";hostStartParty();');
   await sleep(2800);
   ok('either submit stage', w.state.either.stage === 'submit'
      && w.state.either.submitCount >= 3);
@@ -175,6 +175,39 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   });
   ok('either vote revealed', w.state.either.stage === 'reveal');
   w.eval('hostCustomQMode="bank";hostNextRound();');
+
+  // 總題數保底＋先搶先贏：快手多投被採用、慢手保底 1 題
+  w.eval('hostCustomQMode="custom";hostQCountMode="total";hostQCount=5;hostGameType="either";hostStartParty();');
+  await sleep(100);
+  w.eval('hostCustomQs=[];state.either.submittedIds=[];state.either.submitCount=0;');
+  const ids5 = w.state.selectedIds.slice();
+  // ids5[0] 連投 3 題（最快），其他人各 1 題；總數 5、4 人保底 4，剩 1 名額給最快的第 2 題
+  w.eval(`handleSubmitCustomQ("${ids5[0]}",{a:"快1",b:"慢1"});
+          handleSubmitCustomQ("${ids5[0]}",{a:"快2",b:"慢2"});
+          handleSubmitCustomQ("${ids5[0]}",{a:"快3",b:"慢3"});
+          handleSubmitCustomQ("${ids5[1]}",{a:"乙1",b:"乙2"});
+          handleSubmitCustomQ("${ids5[2]}",{a:"丙1",b:"丙2"});
+          handleSubmitCustomQ("${ids5[3]}",{a:"丁1",b:"丁2"});`);
+  w.eval('hostStartCustomQs();');
+  const queueQs = [w.state.either.q].concat(w.eval('hostQQueue.map(function(x){return x.q;})'));
+  ok('total mode guarantee+first-come', w.state.either.total === 5
+     && queueQs.some(q => q[0] === '快1') && queueQs.some(q => q[0] === '快2')
+     && !queueQs.some(q => q[0] === '快3')
+     && queueQs.some(q => q[0] === '乙1') && queueQs.some(q => q[0] === '丁1'));
+  w.eval('hostNextRound();');
+
+  // 每人題數模式：每人 2 題、上限把關
+  w.eval('hostCustomQMode="custom";hostQCountMode="per";hostQPer=2;hostGameType="either";hostStartParty();');
+  await sleep(100);
+  w.eval('hostCustomQs=[];state.either.submittedIds=[];state.either.submitCount=0;');
+  ok('per mode target = 2 x players', w.state.either.total === 2 * w.state.selectedIds.length);
+  const pid0 = w.state.selectedIds[0];
+  w.eval(`handleSubmitCustomQ("${pid0}",{a:"一",b:"二"});
+          handleSubmitCustomQ("${pid0}",{a:"三",b:"四"});
+          handleSubmitCustomQ("${pid0}",{a:"五",b:"六"});`);
+  ok('per mode cap 2 per player',
+     w.eval(`hostCustomQs.filter(function(x){return x.pid==="${pid0}";}).length`) === 2);
+  w.eval('hostCustomQMode="bank";hostQCountMode="total";hostNextRound();');
 
   // 團隊猜拳：分隊平均、跨隊計分、輸隊全員
   w.eval('hostGameType="teamRps";hostStartParty();');
