@@ -223,6 +223,81 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
      && w.state.losers.length === blues.length);
   w.eval('hostNextRound();');
 
+
+  // 首頁小遊戲區存在
+  ok('mini games grid exists', !!w.document.getElementById('miniGrid')
+     && w.document.querySelectorAll('[data-mini]').length === 8);
+  w.document.querySelector('[data-mini="dice"]').click();
+  ok('mini dice opens', !!w.document.getElementById('miniDiceRoll'));
+  w.document.getElementById('miniBackBtn').click();
+  ok('mini back to grid', !w.document.getElementById('miniGrid').hidden);
+
+  // 擲骰子數字炸彈：骰子數範圍、喊到目標輸、下一局輸家先擲
+  w.eval('hostBombDice=999;hostGameType="diceBomb";hostStartParty();');
+  await sleep(100);
+  const dbN = w.state.selectedIds.length;
+  ok('diceBomb dice count clamped to 2x players',
+     w.state.diceBomb.diceCount === dbN * 2
+     && w.state.diceBomb.dice.length === dbN * 2
+     && w.state.diceBomb.target === w.state.diceBomb.dice.reduce((a, b) => a + b, 0));
+  // 把目前數字推到目標前 1 點，輪到的人喊 +1 應爆炸
+  w.eval('state.diceBomb.current=state.diceBomb.target-1;render();');
+  const dbTurn = w.eval('diceBombCurrentId()');
+  const dbDrinksBefore = w.playerById(dbTurn).drinks;
+  w.eval(`handleAction("${dbTurn}",{type:"bombCount",value:1});`);
+  ok('diceBomb caller hitting target loses',
+     w.state.diceBomb.stage === 'done' && w.state.diceBomb.loserId === dbTurn
+     && w.state.losers.includes(dbTurn)
+     && w.playerById(dbTurn).drinks === dbDrinksBefore + 2);
+  w.eval('hostDiceBombNext();');
+  ok('diceBomb next round loser starts',
+     w.state.diceBomb.stage === 'play' && w.state.diceBomb.round === 2
+     && w.eval('diceBombCurrentId()') === dbTurn);
+  w.eval('hostBombDice=0;hostNextRound();');
+
+  // 撲克牌數字炸彈：牌面不進 broadcast state、喊中自己點數輸、揭曉
+  w.eval('hostGameType="pokerBomb";hostStartParty();');
+  await sleep(100);
+  ok('pokerBomb dealt to all participants',
+     w.state.selectedIds.every(id => {
+       const c = w.eval(`hostPokerCards["${id}"]`);
+       return c && c.rank >= 1 && c.rank <= 13;
+     }));
+  const stateJson = JSON.stringify(w.state);
+  ok('pokerBomb cards not in broadcast state',
+     !stateJson.includes('"rank"') && !stateJson.includes('hostPokerCards'));
+  ok('host view excludes own card',
+     w.eval('myPokerView[myId]') === undefined
+     && w.state.selectedIds.filter(id => id !== w.myId)
+        .every(id => !!w.eval(`myPokerView["${id}"]`)));
+  // 主持人先喊（主持人在參加者中時）
+  if (w.state.selectedIds.includes(w.myId))
+    ok('pokerBomb host starts', w.eval('pokerBombCurrentId()') === w.myId);
+  // 讓輪到的人喊中自己的點數：把 current 設到自己點數前 1
+  const pbTurn = w.eval('pokerBombCurrentId()');
+  const pbRank = w.eval(`hostPokerCards["${pbTurn}"].rank`);
+  w.eval(`state.pokerBomb.current=${pbRank - 1};render();`);
+  w.eval(`handleAction("${pbTurn}",{type:"pokerCount",value:1});`);
+  ok('pokerBomb calling own rank loses',
+     w.state.pokerBomb.stage === 'done' && w.state.pokerBomb.loserId === pbTurn
+     && w.state.losers.includes(pbTurn));
+  ok('pokerBomb revealed after loss',
+     !!w.state.pokerBomb.revealed
+     && w.state.selectedIds.every(id => !!w.state.pokerBomb.revealed[id]));
+  w.eval('hostPokerBombNext();');
+  ok('pokerBomb next round loser starts, cards hidden again',
+     w.state.pokerBomb.stage === 'play' && w.state.pokerBomb.round === 2
+     && w.eval('pokerBombCurrentId()') === pbTurn
+     && !JSON.stringify(w.state).includes('"rank"'));
+  // 超過 13 重新從 1 開始：current=13 喊 +2 應喊 1、2（先確保不會喊中自己）
+  const pbTurn2 = w.eval('pokerBombCurrentId()');
+  w.eval(`hostPokerCards["${pbTurn2}"]={rank:13,suit:0};state.pokerBomb.current=13;state.pokerBomb.cycle=1;render();`);
+  w.eval(`handleAction("${pbTurn2}",{type:"pokerCount",value:2});`);
+  ok('pokerBomb wraps past 13 back to 1',
+     w.state.pokerBomb.stage === 'play' && w.state.pokerBomb.current === 2
+     && w.state.pokerBomb.cycle === 2);
+  w.eval('hostNextRound();');
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

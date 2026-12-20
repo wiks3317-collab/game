@@ -254,6 +254,8 @@ var GAME_TYPES = {
   elim:{label:"命運淘汰賽",emoji:"🎡",desc:"轉盤逐一淘汰，最後贏家誕生"},
   avg:{label:"平均數淘汰賽",emoji:"🎯",desc:"猜平均數×0.8，離最遠淘汰"},
   liar:{label:"吹牛大王",emoji:"🎲",desc:"擲骰喊價，抓吹牛的人（可選 1 是否為萬用牌）"},
+  diceBomb:{label:"擲骰子數字炸彈",emoji:"🎲💣",desc:"擲骰總點數是炸彈，輪流喊 +1~3，喊到炸彈的人輸"},
+  pokerBomb:{label:"撲克牌數字炸彈",emoji:"🃏💣",desc:"自己的牌自己看不到，喊中自己牌面點數的人輸"},
   rps:{label:"猜拳",emoji:"✊✌️✋",desc:"各自出拳，輸的那邊受罰"},
   color:{label:"抽顏色卡",emoji:"🎨",desc:"同色人數較少的那組輸"},
   dice:{label:"擲骰子比大小",emoji:"🎲",desc:"各擲一顆，點數最小的輸"},
@@ -267,13 +269,13 @@ var GAME_TYPES = {
 };
 var GAME_GROUPS = [
   {label:"🎭 真心話大冒險",keys:["td"]},
-  {label:"🎉 派對遊戲",keys:["password","undercover","either","describe","king","seven","idiom","quiz","draw","elim","avg","liar"]},
+  {label:"🎉 派對遊戲",keys:["password","undercover","either","describe","king","seven","idiom","quiz","draw","elim","avg","liar","diceBomb","pokerBomb"]},
   {label:"⚔️ 決勝小遊戲",keys:["rps","color","dice","poker","reaction","physical"]},
   {label:"🔴🔵 團隊遊戲",keys:["team","teamDice","teamReaction","teamRps"]}
 ];
 var GAME_MIN = {td:1,password:2,undercover:4,either:3,describe:3,king:3,seven:2,
   idiom:2,quiz:2,draw:3,elim:3,avg:3,liar:2,rps:2,color:2,dice:2,poker:2,
-  reaction:2,physical:2,team:4,teamDice:4,teamReaction:4,teamRps:4};
+  reaction:2,physical:2,diceBomb:2,pokerBomb:2,team:4,teamDice:4,teamReaction:4,teamRps:4};
 var IDIOM_STARTS = ["一心一意","三心二意","五顏六色","七上八下","九牛一毛","十全十美",
   "天長地久","山明水秀","風和日麗","心想事成","馬到成功","龍馬精神","虎頭蛇尾","雞飛狗跳"];
 var QUIZ_QS = [
