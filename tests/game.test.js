@@ -445,7 +445,7 @@ async function waitFor(cond, timeout = 8000) {
      w.document.querySelectorAll('.sound-toggle').length >= 4);
   const allIds = [...w.document.querySelectorAll('[id]')].map(e => e.id);
   ok('no duplicate ids', new Set(allIds).size === allIds.length);
-  ok('asset version bumped to n', html.includes('20261220n') && !html.includes('20261220m'));
+  ok('asset version bumped to o', html.includes('20261220o') && !html.includes('20261220n'));
 
   // 電視觀戰：加入不進玩家列表、不佔名額、只收公開 state
   const playersBefore = w.state.players.length;
@@ -531,6 +531,101 @@ async function waitFor(cond, timeout = 8000) {
       drinks:1,reveal:hostKingNums};`);
   pub = w.eval('publicStateForSpectator()');
   ok('spectator state hides king numbers', pub.king.reveal === null);
+  w.eval('hostEndGame();');
+
+  // 抽鬼牌：配對丟棄、手牌不進 broadcast、剩鬼牌輸
+  ok('oldMaid pair discard unit',
+     w.eval('oldMaidDiscardPairs([{rank:5,suit:0},{rank:5,suit:1},{rank:0,suit:-1,joker:true},{rank:9,suit:2},{rank:9,suit:3}]).hand.length') === 1);
+  w.eval('hostGameType="oldMaid";hostStartParty();');
+  await sleep(50);
+  const omIds = w.state.selectedIds.slice();
+  ok('oldMaid dealt, pairs auto-discarded (odd total incl joker)',
+     w.state.phase === 'oldMaid' && w.state.oldMaid.stage === 'play'
+     && omIds.reduce((a, id) => a + w.state.oldMaid.counts[id], 0) % 2 === 1
+     && omIds.every(id => {
+          const hand = w.eval(`hostOldMaidHands["${id}"]`);
+          const ranks = hand.filter(c => !c.joker).map(c => c.rank);
+          return new Set(ranks).size === ranks.length;
+        }));
+  ok('oldMaid hands not in broadcast state',
+     !JSON.stringify(w.state).includes('"rank"')
+     && !JSON.stringify(w.state).includes('joker'));
+  ok('oldMaid host private hand matches own hand',
+     JSON.stringify(w.eval('myOldMaidHand'))
+       === JSON.stringify(w.eval(`hostOldMaidHands[myId]||[]`)));
+  // 構造終局：A 手上 [5]，下家 B 手上 [5, 鬼牌]，其他人安全；A 抽到 5 配對出完，B 剩鬼牌輸
+  const omA = omIds[0], omB = omIds[1];
+  const omDrinksBefore = w.playerById(omB).drinks;
+  w.eval(`(function(){
+    hostOldMaidHands={};
+    state.oldMaid.order.forEach(function(id){hostOldMaidHands[id]=[];});
+    hostOldMaidHands["${omA}"]=[{rank:5,suit:0}];
+    hostOldMaidHands["${omB}"]=[{rank:5,suit:1},{rank:0,suit:-1,joker:true}];
+    state.oldMaid.turn=state.oldMaid.order.indexOf("${omA}");
+    state.oldMaid.stage="play";oldMaidSyncCounts();render();
+  })();`);
+  ok('oldMaid target is next player with cards',
+     w.eval(`oldMaidTargetId("${omA}")`) === omB);
+  w.eval(`handleAction("${omA}",{type:"oldMaidDraw",index:0});`);
+  ok('oldMaid draw pairs off, joker holder loses',
+     w.state.oldMaid.stage === 'done' && w.state.oldMaid.loserId === omB
+     && w.state.losers.includes(omB)
+     && w.playerById(omB).drinks === omDrinksBefore + 2
+     && w.state.oldMaid.counts[omA] === 0);
+  pub = w.eval('publicStateForSpectator()');
+  ok('spectator state hides oldMaid hands',
+     !!pub.oldMaid && !JSON.stringify(pub).includes('"rank"')
+     && !JSON.stringify(pub).includes('joker'));
+  w.eval('hostEndGame();');
+
+  // 心臟病：翻牌喊數、相同搶拍最慢收牌、拍錯罰收中央牌
+  w.eval('hostGameType="heart";hostStartParty();');
+  await sleep(50);
+  const htIds = w.state.selectedIds.slice();
+  ok('heart deck split evenly (52 cards)',
+     w.state.phase === 'heart'
+     && htIds.reduce((a, id) => a + w.state.heart.counts[id], 0) === 52
+     && Math.max(...htIds.map(id => w.state.heart.counts[id]))
+        - Math.min(...htIds.map(id => w.state.heart.counts[id])) <= 1);
+  ok('heart decks not in broadcast state',
+     !JSON.stringify(w.state).includes('"rank"'));
+  // 構造：每人 2 張，主持人先翻，頂牌 A 與喊 1 相同 -> 搶拍
+  w.eval(`(function(){
+    hostHeartDecks={};hostHeartPile=[];
+    state.heart.order.forEach(function(id,i){
+      hostHeartDecks[id]=[{rank:9,suit:i%4},{rank:10,suit:(i+1)%4}];
+    });
+    hostHeartDecks[myId]=[{rank:1,suit:0},{rank:10,suit:1}];
+    state.heart.stage="play";state.heart.call=1;state.heart.top=null;
+    state.heart.out=[];state.heart.slaps=[];
+    state.heart.turn=state.heart.order.indexOf(myId);
+    heartSyncCounts();render();
+  })();`);
+  w.eval('handleAction(myId,{type:"heartFlip"});');
+  ok('heart flip matching call enters slap race',
+     w.state.heart.stage === 'slap' && w.state.heart.top.rank === 1
+     && w.state.heart.lastCall === 1 && w.state.heart.pileCount === 1);
+  const htSlow = htIds[htIds.length - 1];
+  const htSlowBefore = w.state.heart.counts[htSlow];
+  htIds.filter(id => id !== htSlow).forEach(id =>
+    w.eval(`handleAction("${id}",{type:"heartSlap"});`));
+  ok('heart slowest slapper takes center pile',
+     w.state.heart.stage === 'play' && w.state.heart.pileCount === 0
+     && w.state.heart.counts[htSlow] === htSlowBefore + 1);
+  // 拍錯：中央有 2 張時在 play 階段拍牌，罰收中央牌
+  const htWrong = htIds[0];
+  const htWrongBefore = w.state.heart.counts[htWrong];
+  w.eval(`hostHeartPile=[{rank:3,suit:0},{rank:4,suit:1}];
+    state.heart.top={rank:4,suit:1};state.heart.stage="play";
+    state.heart.slaps=[];heartSyncCounts();render();`);
+  w.eval(`handleAction("${htWrong}",{type:"heartSlap"});`);
+  ok('heart wrong slap takes center pile as penalty',
+     w.state.heart.pileCount === 0
+     && w.state.heart.counts[htWrong] === htWrongBefore + 2);
+  pub = w.eval('publicStateForSpectator()');
+  ok('spectator state shows heart counts/top only, no decks',
+     !!pub.heart && pub.heart.counts[htWrong] === w.state.heart.counts[htWrong]
+     && !JSON.stringify(pub).includes('hostHeartDecks'));
   w.eval('hostEndGame();');
 
   // 電視大螢幕渲染：排行/階段顯示，離開觀戰回入口

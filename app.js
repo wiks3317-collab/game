@@ -317,6 +317,9 @@ document.addEventListener("click",function(e){
   if(id==="miniTapPad"||id==="tapPad"){SFX.play("tap");return;}
   if(id==="spinBtn"){SFX.play("spin");return;}
   if(b.hasAttribute("data-bombcount")||b.hasAttribute("data-pokercount")){SFX.play("count");return;}
+  if(b.hasAttribute("data-oldmaid")){SFX.play("draw");return;}
+  if(id==="heartFlipBtn"){SFX.play("flip");return;}
+  if(b.classList.contains("heartSlapBtn")){SFX.play("clap");return;}
   if(b.hasAttribute("data-seven")){SFX.play(b.getAttribute("data-seven")==="clap"?"clap":"count");return;}
   if(b.hasAttribute("data-quiz")||b.hasAttribute("data-either")
      ||b.hasAttribute("data-ucvote")){SFX.play("vote");return;}
@@ -364,6 +367,11 @@ function sfxSummary(){
     sevenN:st.seven?st.seven.n:0,
     bombCur:(st.diceBomb?st.diceBomb.current:0)+(st.pokerBomb?st.pokerBomb.current:0),
     bombStage:(st.diceBomb?st.diceBomb.stage:"")+(st.pokerBomb?st.pokerBomb.stage:""),
+    omSeq:st.oldMaid?st.oldMaid.drawSeq:0,
+    omTotal:st.oldMaid?Object.keys(st.oldMaid.counts||{}).reduce(function(a,id){return a+st.oldMaid.counts[id];},0):0,
+    heartStage:st.heart?st.heart.stage:"",
+    heartFlipSeq:st.heart?st.heart.flipSeq:0,
+    heartSlaps:st.heart?(st.heart.slaps||[]).length:0,
     idiomWord:st.idiom?(st.idiom.word||""):"",
     pwHist:st.pw?st.pw.history.length:0,
     cards:Object.keys(st.cards||{}).length,
@@ -408,7 +416,7 @@ function sfxOnRender(){
     SFX.play("spinStop");
     setTimeout(function(){sfxResultSound(cur);},180);
   }else if(losersChanged&&cur.nextAt
-      &&["quiz","either","describe","draw","king","liar","diceBomb","pokerBomb"].indexOf(cur.phase)>=0){
+      &&["quiz","either","describe","draw","king","liar","diceBomb","pokerBomb","oldMaid","heart"].indexOf(cur.phase)>=0){
     /* 各遊戲結算停留倒數時（quiz/either 另有答對答錯音效，下面處理） */
     if(cur.phase!=="quiz"&&cur.phase!=="either")sfxResultSound(cur);
   }
@@ -442,6 +450,11 @@ function sfxOnRender(){
     SFX.play(cur.message.indexOf("敲桌子")>=0?"clap":"count",{n:prev.sevenN});
   if(cur.bombCur!==prev.bombCur&&cur.bombStage.indexOf("done")<0)
     SFX.play("count",{n:cur.bombCur});
+  if(cur.omSeq>prev.omSeq&&cur.phase==="oldMaid")
+    SFX.play(cur.omTotal<prev.omTotal-1?"correct":"draw");
+  if(cur.heartFlipSeq>prev.heartFlipSeq&&cur.phase==="heart")
+    SFX.play(cur.heartStage==="slap"?"go":"flip");
+  if(cur.heartSlaps>prev.heartSlaps&&cur.phase==="heart")SFX.play("clap");
   if(cur.idiomWord&&cur.idiomWord!==prev.idiomWord&&cur.phase==="idiom")
     SFX.play("correct");
   if(cur.pwHist>prev.pwHist&&cur.phase==="password")SFX.play("count",{n:cur.pwHist});
@@ -542,6 +555,8 @@ var hostQuizAnswer = -1, hostDrawWord = "", hostIdiomTimer = null;
 var myDrawWord = "";
 var hostAvgPicks = {}, hostLiarDice = {}, myLiarDice = [];
 var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local，我只收到別人的牌 */
+var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
+var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 2, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
@@ -765,7 +780,7 @@ function makePlayer(isHost){
 }
 function freshState(code,hostPlayer){
   return {v:STATE_V,locked:false,spectatorCount:0,roomCode:code,theme:currentTheme,phase:"lobby",round:1,players:[hostPlayer],
-    pickCount:3,customCount:4,mode:"rps",questionMode:"picker",gameType:"td",penaltyTd:true,pickSpin:null,pw:null,uc:null,partyResult:null,either:null,desc:null,king:null,seven:null,idiom:null,quiz:null,draw:null,elim:null,avg:null,liar:null,diceBomb:null,pokerBomb:null,
+    pickCount:3,customCount:4,mode:"rps",questionMode:"picker",gameType:"td",penaltyTd:true,pickSpin:null,pw:null,uc:null,partyResult:null,either:null,desc:null,king:null,seven:null,idiom:null,quiz:null,draw:null,elim:null,avg:null,liar:null,diceBomb:null,pokerBomb:null,oldMaid:null,heart:null,
     selectedIds:[],picks:{},losers:[],prevLosers:[],choices:{},cards:{},pickQueue:[],
     teams:{},physicalTask:null,reactionDelay:3000,deck:[],event:null,pointsAwarded:false,
     battleRound:1,tie:false,nextAt:0,nextLabel:"",message:"等朋友加入，主持人準備好就轉盤！",
@@ -800,7 +815,7 @@ function enterGame(){
    （臥底詞、骰子、國王號碼、終極密碼等 host-local 資料一律不進 localStorage）。
    恢復時若進行中的遊戲需要秘密，安全降級回大廳（罰酒/積分/玩家保留），不卡死。 */
 var SNAP_KEY="party-host-snapshot", SNAP_V=1, SNAP_TTL=6*60*60*1000, snapTimer=null;
-var SNAP_SECRET_PHASES=["password","undercover","describe","king","quiz","draw","liar","either","avg","idiom","spinning","pickSpin","battle","pokerBomb"];
+var SNAP_SECRET_PHASES=["password","undercover","describe","king","quiz","draw","liar","either","avg","idiom","spinning","pickSpin","battle","pokerBomb","oldMaid","heart"];
 function clearSnapshot(){try{localStorage.removeItem(SNAP_KEY);}catch(e){}}
 function saveSnapshot(){
   if(role!=="host"||demoMode||!state||!/^\d{6}$/.test(state.roomCode))return;
@@ -841,7 +856,7 @@ function downgradeRestoredState(st){
   if(downgraded){
     st.phase="lobby";st.selectedIds=[];st.picks={};st.pickQueue=[];
     st.pw=null;st.uc=null;st.either=null;st.desc=null;st.king=null;
-    st.quiz=null;st.draw=null;st.liar=null;st.avg=null;st.idiom=null;st.pokerBomb=null;
+    st.quiz=null;st.draw=null;st.liar=null;st.avg=null;st.idiom=null;st.pokerBomb=null;st.oldMaid=null;st.heart=null;
     st.pickSpin=null;st.partyResult=null;
   }
   if(st.elim)st.elim.spinning=false;
@@ -885,6 +900,7 @@ function restoreSnapshot(){
       hostPwSecret=0;hostUcWords={};hostUcSpies=[];hostEitherVotes={};
       hostDescWord="";hostKingNums={};hostQuizAnswer=-1;hostDrawWord="";
       hostAvgPicks={};hostLiarDice={};hostCustomQs=[];hostQQueue=[];hostPokerCards={};myPokerView={};
+      hostOldMaidHands={};myOldMaidHand=[];hostHeartDecks={};hostHeartPile=[];hostHeartDemoSlap={};
       state.spectatorCount=0;
       var downgraded=downgradeRestoredState(state);
       state.players.forEach(function(p){
@@ -996,6 +1012,8 @@ $("joinBtn").onclick=function(){
         myDrawWord=String(msg.word||"");render();
       }else if(msg.type==="private"&&msg.kind==="pokerView"){
         myPokerView=(msg.view&&typeof msg.view==="object")?msg.view:{};render();
+      }else if(msg.type==="private"&&msg.kind==="oldMaidHand"){
+        myOldMaidHand=Array.isArray(msg.hand)?msg.hand:[];render();
       }else if(msg.type==="private"&&msg.kind==="kingNum"){
         myKingNum=parseInt(msg.num,10)||0;render();
       }else if(msg.type==="stroke"&&state&&state.draw){
@@ -1056,6 +1074,7 @@ function remapPlayerId(oldId,newId){
   hostLiarDice=walk(hostLiarDice);hostEitherVotes=walk(hostEitherVotes);
   hostDesignated=walk(hostDesignated);
   hostCustomQs=walk(hostCustomQs);hostQQueue=walk(hostQQueue);hostPokerCards=walk(hostPokerCards);
+  hostOldMaidHands=walk(hostOldMaidHands);hostHeartDecks=walk(hostHeartDecks);
   hostSession=walk(hostSession);hostPenaltyReturn=walk(hostPenaltyReturn);
   Object.keys(connPlayer).forEach(function(k){
     if(connPlayer[k]===oldId)connPlayer[k]=newId;
@@ -1116,6 +1135,11 @@ function setupHostConn(conn){
       if(state.phase==="pokerBomb"&&state.pokerBomb&&state.pokerBomb.stage==="play"
          &&state.selectedIds.indexOf(p.id)>=0){
         try{conn.send({type:"private",kind:"pokerView",view:pokerViewFor(p.id)});}catch(e){}
+      }
+      if(state.phase==="oldMaid"&&state.oldMaid&&state.oldMaid.stage==="play"
+         &&state.selectedIds.indexOf(p.id)>=0){
+        try{conn.send({type:"private",kind:"oldMaidHand",
+          hand:hostOldMaidHands[p.id]||[]});}catch(e){}
       }
       if(state.phase==="king"&&hostKingNums[p.id]){
         try{conn.send({type:"private",kind:"kingNum",num:hostKingNums[p.id]});}catch(e){}
@@ -1216,7 +1240,7 @@ function publicStateForSpectator(st){
     partyResult:st.partyResult?pickFields(st.partyResult,["title","lines","loserIds"]):null,
     pickSpin:null,pw:null,uc:null,either:null,desc:null,king:null,seven:null,
     idiom:null,quiz:null,draw:null,elim:null,avg:null,liar:null,
-    diceBomb:null,pokerBomb:null,
+    diceBomb:null,pokerBomb:null,oldMaid:null,heart:null,
     /* 結算前出招保密：只有 battleResult 才公開 picks */
     picks:st.phase==="battleResult"?JSON.parse(JSON.stringify(st.picks||{})):{}
   };
@@ -1307,6 +1331,15 @@ function publicStateForSpectator(st){
     pub.pokerBomb.revealed=st.pokerBomb.stage==="done"
       ?JSON.parse(JSON.stringify(st.pokerBomb.revealed||null)):null;
   }
+  if(st.oldMaid)
+    /* 抽鬼牌手牌永遠不進觀戰 state，只公開張數/安全名單/進度 */
+    pub.oldMaid=pickFields(st.oldMaid,
+      ["stage","order","turn","counts","safe","loserId","round","lastDraw","drawSeq"]);
+  if(st.heart)
+    /* 心臟病牌堆朝下不公開；中央頂牌是已翻開的公開資訊 */
+    pub.heart=pickFields(st.heart,
+      ["stage","order","turn","call","lastCall","top","pileCount","counts","out",
+       "loserId","round","slaps","slapSeq","flipSeq","lastFlipperId","lastEvent"]);
   return pub;
 }
 /* 目前輪到誰（玩家端音效與電視大螢幕共用；只讀公開欄位） */
@@ -1327,6 +1360,10 @@ function currentTurnId(){
       return diceBombCurrentId()||"";
     if(st.phase==="pokerBomb"&&st.pokerBomb&&st.pokerBomb.stage==="play")
       return pokerBombCurrentId()||"";
+    if(st.phase==="oldMaid"&&st.oldMaid&&st.oldMaid.stage==="play")
+      return oldMaidCurrentId()||"";
+    if(st.phase==="heart"&&st.heart&&st.heart.stage==="play")
+      return heartCurrentId()||"";
     if(st.phase==="pickQuestion"&&st.pickQueue.length)return st.pickQueue[0];
   }catch(e){}
   return "";
@@ -1337,7 +1374,8 @@ var PHASE_LABELS={lobby:"大廳等待",spinning:"轉盤抽人",pickSpin:"轉盤�
   password:"終極密碼",undercover:"誰是臥底",either:"二選一默契考驗",
   describe:"你說我猜",king:"國王遊戲",seven:"逢數過",idiom:"成語接龍",
   quiz:"冷知識搶答",draw:"你畫我猜",elim:"命運淘汰賽",avg:"平均數淘汰賽",
-  liar:"吹牛大王",diceBomb:"擲骰子數字炸彈",pokerBomb:"撲克牌數字炸彈"};
+  liar:"吹牛大王",diceBomb:"擲骰子數字炸彈",pokerBomb:"撲克牌數字炸彈",
+  oldMaid:"抽鬼牌",heart:"心臟病"};
 function tvGameLabel(){
   if(!state)return "";
   if(state.phase==="battle"||state.phase==="battleResult"){
@@ -1555,6 +1593,30 @@ function tvDetailHtml(){
           face=pokerCardLabel(pb.revealed[id])+"（"+pb.revealed[id].rank+" 點）💥";
         else if(pb.stage==="done")face="🂠 維持手牌（不公開）";
         return row(id,face,pb.stage==="done"&&id===pb.loserId?"loser":"");
+      }).join("");
+  }else if(st.phase==="oldMaid"&&st.oldMaid){
+    var om=st.oldMaid;
+    html+='<div class="tv-big">🃏👻 抽鬼牌</div>'
+      +'<p class="tv-hint">手牌保密中 🤫 先出完手牌的人安全，最後剩鬼牌的人輸</p>'
+      +om.order.map(function(id){
+        var face=om.stage==="done"&&id===om.loserId?"👻 鬼牌在這裡！💀"
+          :(om.safe.indexOf(id)>=0?"✅ 安全出完":"🂠 剩 "+(om.counts[id]||0)+" 張");
+        return row(id,face,om.stage==="done"&&id===om.loserId?"loser":"");
+      }).join("");
+  }else if(st.phase==="heart"&&st.heart){
+    var ht=st.heart;
+    html+='<div class="tv-big">'
+      +(ht.stage==="slap"?"🖐️ 拍牌！喊 "+ht.lastCall+" 翻到 "+ht.lastCall+"！"
+        :ht.top?"喊 "+ht.lastCall+"，翻到 "+pokerCardLabel(ht.top)
+        :"❤️ 心臟病")+"</div>"
+      +'<p class="tv-hint">中央牌堆 '+ht.pileCount+" 張"
+      +(ht.stage==="play"?"，下一張喊 "+ht.call:"")
+      +"；牌堆朝下保密中 🤫</p>"
+      +ht.order.map(function(id){
+        var face=ht.stage==="done"&&id===ht.loserId?"💀 最後剩牌"
+          :(ht.out.indexOf(id)>=0?"✅ 安全":"🂠 剩 "+(ht.counts[id]||0)+" 張")
+          +((ht.slaps||[]).indexOf(id)>=0?" 🖐️已拍":"");
+        return row(id,face,ht.stage==="done"&&id===ht.loserId?"loser":"");
       }).join("");
   }else if(st.phase==="partyResult"&&st.partyResult){
     html+='<div class="tv-big">'+esc(st.partyResult.title)+"</div>"
@@ -2018,6 +2080,17 @@ function advanceOffline(pid){
     hostDescNext();
   }else if((state.phase==="diceBomb"||state.phase==="pokerBomb")){
     /* 輪到的離線玩家由 currentId 自動跳過，不卡流程 */
+  }else if(state.phase==="oldMaid"&&state.oldMaid&&state.oldMaid.stage==="play"
+      &&oldMaidCurrentId()===pid){
+    /* 輪到的離線玩家由主持人代抽一張，不卡流程 */
+    var omT=oldMaidTargetId(pid);
+    var omN=omT?(hostOldMaidHands[omT]||[]).length:0;
+    if(omN)handleOldMaidDraw(pid,{type:"oldMaidDraw",
+      index:Math.floor(Math.random()*omN)});
+  }else if(state.phase==="heart"&&state.heart){
+    if(state.heart.stage==="play"&&heartCurrentId()===pid)
+      handleHeartFlip(pid);
+    else if(state.heart.stage==="slap")heartMaybeResolveSlap();
   }else if(state.phase==="draw"&&state.draw&&state.draw.drawerId===pid
       &&!state.draw.solvedBy&&!state.draw.revealed){
     hostDrawNext();
@@ -2051,6 +2124,15 @@ function handleAction(pid,msg){
   }
   if(msg.type==="pokerCount"&&state.phase==="pokerBomb"){
     handlePokerBomb(pid,msg);broadcast();render();demoAuto();return;
+  }
+  if(msg.type==="oldMaidDraw"&&state.phase==="oldMaid"){
+    handleOldMaidDraw(pid,msg);broadcast();render();demoAuto();return;
+  }
+  if(msg.type==="heartFlip"&&state.phase==="heart"){
+    handleHeartFlip(pid);broadcast();render();demoAuto();return;
+  }
+  if(msg.type==="heartSlap"&&state.phase==="heart"){
+    handleHeartSlap(pid);broadcast();render();demoAuto();return;
   }
   if(msg.type==="sevenAct"&&state.phase==="seven"){
     handleSeven(pid,msg);broadcast();render();demoAuto();return;
@@ -2390,6 +2472,14 @@ function hostDiceBombNext(){
 }
 function pokerRankLabel(r){return r===1?"A":r===11?"J":r===12?"Q":r===13?"K":String(r);}
 function pokerCardLabel(c){return c?pokerRankLabel(c.rank)+SUITS[c.suit]:"?";}
+function handCardHtml(c){
+  if(!c)return "";
+  if(c.joker)return '<div class="hand-card joker-card"><div class="pc-rank">👻</div>'
+    +'<div class="pc-suit">鬼牌</div></div>';
+  var red=c.suit===1||c.suit===2;
+  return '<div class="hand-card'+(red?" red-suit":"")+'"><div class="pc-rank">'
+    +pokerRankLabel(c.rank)+'</div><div class="pc-suit">'+SUITS[c.suit]+"</div></div>";
+}
 /* 每位玩家只能看到別人的牌；自己的牌面永遠不進 broadcast、也不寄給自己 */
 function pokerViewFor(pid){
   var view={};
@@ -2477,6 +2567,332 @@ function hostPokerBombNext(){
   if(state.losers.length)state.prevLosers=state.losers.slice();
   dealPokerBomb(pb.loserId,pb.round+1,pb.loserId);
   broadcast();render();demoAuto();
+}
+/* ============ 抽鬼牌（Old Maid） ============
+   一副牌＋1 張鬼牌發給所有參加者，開局自動丟掉同點數成對的牌。
+   輪流從下家手牌盲抽一張（點牌背位置），抽到能配對就丟掉；
+   先出完手牌者安全，最後手上剩鬼牌的人輸（罰酒 2）。
+   手牌 host-local：每人只收到自己的手牌，公開 state 只含張數/進度。 */
+function oldMaidDiscardPairs(hand){
+  var counts={},pairs=0,seen={};
+  hand.forEach(function(c){if(!c.joker)counts[c.rank]=(counts[c.rank]||0)+1;});
+  Object.keys(counts).forEach(function(r){pairs+=Math.floor(counts[r]/2);});
+  var kept=hand.filter(function(c){
+    if(c.joker)return true;
+    seen[c.rank]=(seen[c.rank]||0)+1;
+    return seen[c.rank]<=(counts[c.rank]%2); /* 每點數只留奇數餘下的一張 */
+  });
+  return {hand:kept,pairs:pairs};
+}
+function oldMaidSyncCounts(){
+  var om=state.oldMaid;if(!om)return;
+  om.counts={};
+  om.order.forEach(function(id){
+    om.counts[id]=(hostOldMaidHands[id]||[]).length;
+  });
+  om.safe=om.order.filter(function(id){return om.counts[id]===0;});
+}
+function sendOldMaidHands(){
+  myOldMaidHand=(hostOldMaidHands[myId]||[]).slice();
+  state.players.forEach(function(p){
+    if(p.id!==myId&&p.online&&state.selectedIds.indexOf(p.id)>=0)
+      sendPrivate(p.id,{type:"private",kind:"oldMaidHand",
+        hand:hostOldMaidHands[p.id]||[]});
+  });
+}
+function oldMaidAliveIds(){
+  var om=state.oldMaid;if(!om)return [];
+  return om.order.filter(function(id){return (hostOldMaidHands[id]||[]).length>0;});
+}
+function oldMaidCurrentId(){
+  var om=state.oldMaid;if(!om||om.stage!=="play")return null;
+  for(var i=0;i<om.order.length;i++){
+    var id=om.order[(om.turn+i)%om.order.length];
+    if((hostOldMaidHands[id]||[]).length>0)return id;
+  }
+  return null;
+}
+function oldMaidTargetId(pid){
+  var om=state.oldMaid;if(!om)return null;
+  var idx=om.order.indexOf(pid);
+  for(var i=1;i<=om.order.length;i++){
+    var id=om.order[(idx+i)%om.order.length];
+    if(id!==pid&&(hostOldMaidHands[id]||[]).length>0)return id;
+  }
+  return null;
+}
+function oldMaidFinish(loserId){
+  var om=state.oldMaid,p=playerById(loserId);
+  om.stage="done";om.loserId=loserId;
+  oldMaidSyncCounts();
+  bombLose(loserId,[]);
+  state.message="👻 "+(p?p.name:"")+" 手上最後剩下鬼牌，輸了！罰酒 2 🍺，其他人各 +2 ⭐";
+  sendOldMaidHands();
+  autoAfterResult([loserId]);
+}
+function dealOldMaid(){
+  var ids=state.selectedIds.filter(function(id){var p=playerById(id);return p&&p.online;});
+  if(ids.length<2)ids=state.selectedIds.slice();
+  var order=ids.slice();
+  var deck=[];
+  for(var r=1;r<=13;r++)for(var su=0;su<4;su++)deck.push({rank:r,suit:su});
+  deck.push({rank:0,suit:-1,joker:true});
+  deck=shuffle(deck);
+  hostOldMaidHands={};
+  order.forEach(function(id){hostOldMaidHands[id]=[];});
+  deck.forEach(function(c,i){hostOldMaidHands[order[i%order.length]].push(c);});
+  order.forEach(function(id){
+    hostOldMaidHands[id]=shuffle(oldMaidDiscardPairs(hostOldMaidHands[id]).hand);
+  });
+  state.oldMaid={stage:"play",order:order,turn:0,counts:{},safe:[],
+    loserId:null,round:state.round,lastDraw:null,drawSeq:0};
+  state.phase="oldMaid";
+  oldMaidSyncCounts();
+  var alive=oldMaidAliveIds();
+  var starter=alive[Math.floor(Math.random()*alive.length)]||order[0];
+  state.oldMaid.turn=order.indexOf(starter);
+  sendOldMaidHands();
+  if(alive.length<=1){oldMaidFinish(alive[0]||order[0]);return;}
+  state.message="🃏👻 抽鬼牌開始！成對的牌已自動丟掉，從 "
+    +playerById(starter).name+" 開始，輪流從下家手牌盲抽一張，"
+    +"抽到配對就丟掉，最後剩鬼牌的人輸 👻";
+}
+function handleOldMaidDraw(pid,msg){
+  var om=state.oldMaid;
+  if(!om||om.stage!=="play"||oldMaidCurrentId()!==pid)return;
+  var targetId=oldMaidTargetId(pid);
+  if(!targetId)return;
+  var targetHand=hostOldMaidHands[targetId]||[];
+  var idx=parseInt(msg.index,10);
+  if(isNaN(idx)||idx<0||idx>=targetHand.length)return;
+  var card=targetHand.splice(idx,1)[0];
+  hostOldMaidHands[targetId]=shuffle(targetHand); /* 被抽過後洗牌，位置不留線索 */
+  var hand=hostOldMaidHands[pid]||(hostOldMaidHands[pid]=[]);
+  hand.push(card);
+  var res=oldMaidDiscardPairs(hand);
+  hostOldMaidHands[pid]=shuffle(res.hand);
+  om.drawSeq++;
+  om.lastDraw={pid:pid,targetId:targetId,paired:res.pairs>0};
+  oldMaidSyncCounts();
+  sendOldMaidHands();
+  var p=playerById(pid),tp=playerById(targetId);
+  var alive=oldMaidAliveIds();
+  if(alive.length<=1){oldMaidFinish(alive[0]||pid);return;}
+  /* 下一位：從抽牌者往下找還有牌的人（排序固定，指標移動） */
+  var idx2=om.order.indexOf(pid);
+  for(var i=1;i<=om.order.length;i++){
+    var nid=om.order[(idx2+i)%om.order.length];
+    if((hostOldMaidHands[nid]||[]).length>0){om.turn=om.order.indexOf(nid);break;}
+  }
+  var nxt=playerById(oldMaidCurrentId());
+  var safeNote=om.safe.length
+    ?"（已安全："+om.safe.map(function(id){return playerById(id).name;}).join("、")+"）":"";
+  state.message=p.name+" 從 "+(tp?tp.name:"")+" 手上抽了一張"
+    +(res.pairs>0?"，湊成一對丟掉了 🎉":"，沒湊成對")
+    +"，換 "+(nxt?nxt.name:"")+" 抽下家的牌 🃏"+safeNote;
+}
+function hostForceOldMaid(){
+  if(role!=="host"||!state||state.phase!=="oldMaid")return;
+  var cur=oldMaidCurrentId(),targetId=cur&&oldMaidTargetId(cur);
+  var n=targetId?(hostOldMaidHands[targetId]||[]).length:0;
+  if(cur&&n)handleAction(cur,{type:"oldMaidDraw",
+    index:Math.floor(Math.random()*n)});
+}
+
+/* ============ 心臟病（台灣版搶拍） ============
+   一副牌平均分給所有參加者（牌堆朝下，host-local）。
+   輪流翻牌到中央牌堆，同時依序喊 1、2、…、13、1、2… 循環；
+   翻出的牌點數與喊的數字相同時全員搶拍「拍牌」，最慢的人
+   （其他人都拍完還沒拍的那位）把中央牌堆全部收回自己牌堆底（洗牌後墊底）。
+   拍錯時機（數字不同就拍）罰收中央全部牌；中央沒牌則把自己一張牌墊到中央底。
+   中央牌被收走後手牌 0 張者安全出局；最後只剩一人有牌，那人輸（罰酒 2）。
+   若所有牌都翻完還沒出現相同點數，強制搶拍：最慢的人收中央牌堆並成為最後剩牌者。
+   喊數不因收牌重置，繼續循環。 */
+function heartSyncCounts(){
+  var ht=state.heart;if(!ht)return;
+  ht.counts={};
+  ht.order.forEach(function(id){
+    ht.counts[id]=(hostHeartDecks[id]||[]).length;
+  });
+  ht.pileCount=hostHeartPile.length;
+}
+function heartCurrentId(){
+  var ht=state.heart;if(!ht||ht.stage!=="play")return null;
+  for(var i=0;i<ht.order.length;i++){
+    var id=ht.order[(ht.turn+i)%ht.order.length];
+    if((hostHeartDecks[id]||[]).length>0)return id;
+  }
+  return null;
+}
+function heartNextFlipper(fromId){
+  var ht=state.heart,idx=ht.order.indexOf(fromId);
+  for(var i=1;i<=ht.order.length;i++){
+    var id=ht.order[(idx+i)%ht.order.length];
+    if((hostHeartDecks[id]||[]).length>0)return id;
+  }
+  return null;
+}
+function heartFinish(loserId){
+  var ht=state.heart,p=playerById(loserId);
+  ht.stage="done";ht.loserId=loserId;ht.slaps=[];
+  heartSyncCounts();
+  bombLose(loserId,[]);
+  state.message="❤️ "+(p?p.name:"")+" 最後手上還剩牌，心臟病輸了！罰酒 2 🍺，其他人各 +2 ⭐";
+  autoAfterResult([loserId]);
+}
+function heartTakePile(takerId,reason){
+  var ht=state.heart,taker=playerById(takerId);
+  var n=hostHeartPile.length;
+  hostHeartDecks[takerId]=(hostHeartDecks[takerId]||[])
+    .concat(shuffle(hostHeartPile));
+  hostHeartPile=[];ht.top=null;ht.slaps=[];ht.stage="play";
+  heartSyncCounts();
+  /* 中央牌被收走後，手牌 0 張者安全出局 */
+  ht.out=ht.order.filter(function(id){return ht.counts[id]===0;});
+  var withCards=ht.order.filter(function(id){return ht.counts[id]>0;});
+  ht.lastEvent=reason;
+  if(withCards.length<=1){heartFinish(withCards[0]||takerId);return;}
+  var nxt=heartNextFlipper(ht.lastFlipperId||takerId);
+  if(nxt)ht.turn=ht.order.indexOf(nxt);
+  var np=nxt?playerById(nxt):null;
+  state.message=reason+"，"+(taker?taker.name:"")+" 收走中央 "+n+" 張牌"
+    +(ht.out.length?"（已安全："
+      +ht.out.map(function(id){return playerById(id).name;}).join("、")+"）":"")
+    +"，換 "+(np?np.name:"")+" 翻牌喊 "+ht.call+" ❤️";
+}
+function heartSlapEligible(){
+  var ht=state.heart;if(!ht)return [];
+  return ht.order.filter(function(id){
+    var p=playerById(id);
+    return p&&p.online&&ht.out.indexOf(id)<0;
+  });
+}
+function heartMaybeResolveSlap(){
+  var ht=state.heart;
+  if(!ht||ht.stage!=="slap")return false;
+  var eligible=heartSlapEligible();
+  var notSlapped=eligible.filter(function(id){return ht.slaps.indexOf(id)<0;});
+  if(eligible.length>=2&&notSlapped.length<=1){
+    var slowest=notSlapped[0]||ht.slaps[ht.slaps.length-1];
+    var sp=playerById(slowest);
+    heartTakePile(slowest,"🖐️ 大家都拍了，"+(sp?sp.name:"")+" 最慢");
+    return true;
+  }
+  if(eligible.length===1){
+    heartTakePile(eligible[0],"🖐️ 只剩一位在線上");
+    return true;
+  }
+  return false;
+}
+function dealHeart(){
+  var ids=state.selectedIds.filter(function(id){var p=playerById(id);return p&&p.online;});
+  if(ids.length<2)ids=state.selectedIds.slice();
+  var order=ids.slice();
+  var deck=[];
+  for(var r=1;r<=13;r++)for(var su=0;su<4;su++)deck.push({rank:r,suit:su});
+  deck=shuffle(deck);
+  hostHeartDecks={};hostHeartPile=[];hostHeartDemoSlap={};
+  order.forEach(function(id){hostHeartDecks[id]=[];});
+  deck.forEach(function(c,i){hostHeartDecks[order[i%order.length]].push(c);});
+  var starter=order.indexOf(myId)>=0?myId:order[0];
+  state.heart={stage:"play",order:order,turn:order.indexOf(starter),
+    call:1,lastCall:0,top:null,pileCount:0,counts:{},out:[],
+    loserId:null,round:state.round,slaps:[],slapSeq:0,flipSeq:0,
+    lastFlipperId:null,lastEvent:""};
+  state.phase="heart";
+  heartSyncCounts();
+  state.message="❤️ 心臟病開始！每人分到一疊牌（朝下），從 "
+    +playerById(starter).name+" 開始輪流翻牌喊 1、2、3…13 循環；"
+    +"翻到的牌跟喊的數字相同就搶拍，最慢的人收中央全部牌，拍錯也罰收牌！";
+}
+function handleHeartFlip(pid){
+  var ht=state.heart;
+  if(!ht||ht.stage!=="play"||heartCurrentId()!==pid)return;
+  var deck=hostHeartDecks[pid]||[];
+  if(!deck.length)return;
+  var card=deck.shift();
+  hostHeartPile.push(card);
+  ht.top={rank:card.rank,suit:card.suit};
+  ht.lastCall=ht.call;
+  ht.call=ht.call%13+1;
+  ht.flipSeq++;
+  ht.lastFlipperId=pid;
+  heartSyncCounts();
+  var p=playerById(pid);
+  if(card.rank===ht.lastCall){
+    ht.stage="slap";ht.slaps=[];ht.slapSeq++;
+    state.message="🖐️ "+p.name+" 喊 "+ht.lastCall+" 翻到 "
+      +pokerCardLabel(card)+"，相同！快拍牌，最慢的人收中央 "
+      +ht.pileCount+" 張 ❤️";
+    heartMaybeResolveSlap();
+    return;
+  }
+  var allEmpty=ht.order.every(function(id){
+    return (hostHeartDecks[id]||[]).length===0;});
+  if(allEmpty&&hostHeartPile.length){
+    ht.stage="slap";ht.slaps=[];ht.slapSeq++;
+    state.message="🖐️ 牌全部翻完了還沒喊中！最後搶拍，"
+      +"最慢的人收中央 "+ht.pileCount+" 張並成為最後剩牌者 ❤️";
+    heartMaybeResolveSlap();
+    return;
+  }
+  var nxt=heartNextFlipper(pid);
+  if(nxt)ht.turn=ht.order.indexOf(nxt);
+  var np=nxt?playerById(nxt):null;
+  state.message=p.name+" 喊 "+ht.lastCall+" 翻到 "+pokerCardLabel(card)
+    +"，中央 "+ht.pileCount+" 張，換 "+(np?np.name:"")+" 翻牌喊 "+ht.call+" ❤️";
+}
+function handleHeartSlap(pid){
+  var ht=state.heart;
+  if(!ht||ht.order.indexOf(pid)<0||ht.out.indexOf(pid)>=0)return;
+  var p=playerById(pid);
+  if(ht.stage==="slap"){
+    if(ht.slaps.indexOf(pid)>=0)return;
+    ht.slaps.push(pid);
+    if(!heartMaybeResolveSlap()){
+      var eligible=heartSlapEligible();
+      state.message="🖐️ "+p.name+" 拍到了！（"+ht.slaps.length+"／"
+        +eligible.length+" 人已拍）最慢的人收中央 "+ht.pileCount+" 張 ❤️";
+    }
+    return;
+  }
+  if(ht.stage!=="play")return;
+  /* 拍錯時機：罰收中央全部牌；中央沒牌則把自己一張牌墊到中央底 */
+  if(hostHeartPile.length){
+    heartTakePile(pid,"💥 "+p.name+" 拍錯時機（數字不同就拍）");
+  }else{
+    var deck=hostHeartDecks[pid]||[];
+    if(deck.length){
+      hostHeartPile.unshift(deck.shift());
+      heartSyncCounts();
+      state.message="💥 "+p.name+" 拍錯時機，中央沒牌，"
+        +"罰把自己一張牌墊到中央底（中央 "+ht.pileCount+" 張）❤️";
+      var allEmpty2=ht.order.every(function(id){
+        return (hostHeartDecks[id]||[]).length===0;});
+      if(allEmpty2){
+        ht.stage="slap";ht.slaps=[];ht.slapSeq++;
+        state.message+=" 牌全部在中央了，最後搶拍，最慢的人收走並成為最後剩牌者 ❤️";
+        heartMaybeResolveSlap();
+      }
+    }
+  }
+}
+function hostForceHeart(){
+  if(role!=="host"||!state||state.phase!=="heart"||!state.heart)return;
+  var ht=state.heart;
+  if(ht.stage==="play"){
+    var cur=heartCurrentId();
+    if(cur)handleAction(cur,{type:"heartFlip"});
+  }else if(ht.stage==="slap"){
+    if(heartMaybeResolveSlap()){broadcast();render();demoAuto();return;}
+    var eligible=heartSlapEligible();
+    var notSlapped=eligible.filter(function(id){return ht.slaps.indexOf(id)<0;});
+    var slowest=notSlapped[0]||eligible[eligible.length-1];
+    if(slowest){
+      heartTakePile(slowest,"⏭️ 主持人強制結算，未拍者中最前面的一位最慢");
+      broadcast();render();demoAuto();
+    }
+  }
 }
 /* 主持人強制推進：輪到的人沒反應時，主持人代喊 +1 */
 function hostForceBomb(){
@@ -3176,6 +3592,12 @@ function startGameWith(participants){
   }else if(hostGameType==="pokerBomb"){
     if(act.length<2){toast("撲克牌數字炸彈至少要 2 個人 🃏💣");return;}
     dealPokerBomb(state.selectedIds.indexOf(myId)>=0?myId:state.selectedIds[0],1);
+  }else if(hostGameType==="oldMaid"){
+    if(act.length<2){toast("抽鬼牌至少要 2 個人 🃏👻");return;}
+    dealOldMaid();
+  }else if(hostGameType==="heart"){
+    if(act.length<2){toast("心臟病至少要 2 個人 ❤️");return;}
+    dealHeart();
   }else if(hostGameType==="draw"){
     if(act.length<3){toast("你畫我猜至少要 3 個人 🎨");return;}
     state.draw={order:shuffle(state.selectedIds),idx:0};
@@ -3403,6 +3825,8 @@ function hostNextRound(){
   state.pw=null;state.uc=null;state.partyResult=null;state.either=null;state.desc=null;state.king=null;
   state.seven=null;state.idiom=null;state.quiz=null;state.draw=null;state.elim=null;state.avg=null;state.liar=null;
   state.diceBomb=null;state.pokerBomb=null;hostPokerCards={};myPokerView={};
+  state.oldMaid=null;state.heart=null;hostOldMaidHands={};myOldMaidHand=[];
+  hostHeartDecks={};hostHeartPile=[];hostHeartDemoSlap={};
   state.pickSpin=null;hostPendingParticipants=null;
   hostPwSecret=0;hostUcWords={};hostUcSpies=[];hostEitherVotes={};hostDescWord="";hostKingNums={};
   hostCustomQs=[];hostQQueue=[];
@@ -3548,6 +3972,29 @@ function demoAuto(){
           &&pokerBombCurrentId()===p.id){
         /* 隨機喊，不看自己的牌面作弊 */
         handleAction(p.id,{type:"pokerCount",value:1+Math.floor(Math.random()*3)});
+      }else if(state.phase==="oldMaid"&&state.oldMaid&&state.oldMaid.stage==="play"
+          &&oldMaidCurrentId()===p.id){
+        var omTarget=oldMaidTargetId(p.id);
+        var omCount=omTarget?(hostOldMaidHands[omTarget]||[]).length:0;
+        if(omCount)handleAction(p.id,{type:"oldMaidDraw",
+          index:Math.floor(Math.random()*omCount)});
+      }else if(state.phase==="heart"&&state.heart&&state.heart.stage==="play"
+          &&heartCurrentId()===p.id){
+        handleAction(p.id,{type:"heartFlip"});
+      }else if(state.phase==="heart"&&state.heart&&state.heart.stage==="slap"
+          &&state.heart.out.indexOf(p.id)<0
+          &&state.heart.slaps.indexOf(p.id)<0){
+        /* 示範玩家拍牌反應時間隨機，不會永遠最快 */
+        var slapKey=state.heart.slapSeq+":"+p.id;
+        if(!hostHeartDemoSlap[slapKey]){
+          hostHeartDemoSlap[slapKey]=true;
+          setTimeout(function(){
+            if(state&&state.phase==="heart"&&state.heart
+               &&state.heart.stage==="slap"
+               &&state.heart.slaps.indexOf(p.id)<0)
+              handleAction(p.id,{type:"heartSlap"});
+          },350+Math.floor(Math.random()*1400));
+        }
       }else if(state.phase==="card"&&state.cards[p.id]&&!state.cards[p.id].resolved){
         handleAction(p.id,{type:"resolve",how:Math.random()<0.75?"done":"drink"});
       }
@@ -3650,7 +4097,7 @@ function render(){
     },60);
   }
   if(showWheel)buildWheel();
-  var showSel=["pickSpin","battle","battleResult","choose","pickQuestion","card","password","undercover","either","describe","king","seven","idiom","quiz","draw","elim","avg","liar","diceBomb","pokerBomb","partyResult"].indexOf(state.phase)>=0;
+  var showSel=["pickSpin","battle","battleResult","choose","pickQuestion","card","password","undercover","either","describe","king","seven","idiom","quiz","draw","elim","avg","liar","diceBomb","pokerBomb","oldMaid","heart","partyResult"].indexOf(state.phase)>=0;
   $("selectedChips").innerHTML=showSel?state.selectedIds.map(function(id){
     var p=playerById(id);if(!p)return"";
     var team=isTeamMode(state.mode)&&state.teams[id]
@@ -3829,6 +4276,17 @@ function renderPanel(){
         html+='<p class="hint" style="margin-top:14px;">🃏 每人抽 1 張牌（A=1 … K=13），自己的牌自己看不到、其他人看得到。'
           +'從主持人開始輪流喊 +1~3，喊中自己牌面點數的人輸；喊超過 13 重新從 1 開始（跳過自己點數的人下一圈還有機會中獎）。'
           +'下一局由輸家先喊，只有輸家重新抽牌，其他人維持手上的牌。</p>';
+      }
+      if(hostGameType==="oldMaid"){
+        html+='<p class="hint" style="margin-top:14px;">🃏 一副牌加 1 張鬼牌發給大家，開局自動丟掉同點數成對的牌。'
+          +'輪流從下家手牌盲抽一張（點牌背位置），抽到能配對就丟掉；先出完手牌的人安全，'
+          +'最後手上剩鬼牌的人輸（罰酒 2）。手牌只有自己看得到。</p>';
+      }
+      if(hostGameType==="heart"){
+        html+='<p class="hint" style="margin-top:14px;">❤️ 一副牌平均分給大家（牌堆朝下），輪流翻牌到中央並依序喊 1、2、…、13 循環。'
+          +'翻到的牌跟喊的數字相同時全員搶拍「拍牌」，最慢的人把中央牌堆全部收回自己牌堆底；'
+          +'拍錯時機（數字不同就拍）也罰收中央牌。中央牌被收走後手牌 0 張者安全，'
+          +'最後只剩一人有牌，那人輸（罰酒 2）。</p>';
       }
       if(hostGameType==="td"){
         html+='<label class="lab" style="margin-top:14px;">一次轉幾個人？</label><div class="seg seg-5">'
@@ -4724,6 +5182,108 @@ function renderPanel(){
       if(isHost)html+='<div class="host-tools"><button class="btn-ghost forceBombBtn">⏭️ 主持人代喊 +1（強制推進）</button>'
         +'</div>';
     }
+  }else if(state.phase==="oldMaid"&&state.oldMaid){
+    var om=state.oldMaid,omTurn=oldMaidCurrentId();
+    var omTarget=omTurn?oldMaidTargetId(omTurn):null;
+    html+="<h2>🃏👻 抽鬼牌</h2>"
+      +'<p class="hint" style="text-align:center;">成對的牌自動丟掉，先出完手牌的人安全，'
+      +"最後剩鬼牌的人輸 👻</p>"
+      +'<div class="battle-list">'+om.order.map(function(id){
+          var p=playerById(id);
+          var face=om.stage==="done"&&id===om.loserId?"👻 鬼牌在這裡！💀"
+            :(om.safe.indexOf(id)>=0?"✅ 安全出完":"🂠 剩 "+(om.counts[id]||0)+" 張");
+          return '<div class="battle-row'+(om.stage==="done"&&id===om.loserId?" loser":"")+'">'
+            +avatarHtml(p,"ava-sm")+'<span class="grow">'+esc(p?p.name:"")
+            +(id===myId?"（你）":"")
+            +(om.stage==="play"&&id===omTurn?" 👈 輪到他抽":"")+"</span>"
+            +'<span class="res">'+face+"</span></div>";
+        }).join("")+"</div>";
+    if(state.selectedIds.indexOf(myId)>=0){
+      var myHand=myOldMaidHand.slice().sort(function(a,b){
+        return (a.joker?99:a.rank)-(b.joker?99:b.rank);});
+      html+='<label class="lab" style="margin-top:12px;">🤫 你的手牌（'
+        +myOldMaidHand.length+' 張，只有你看得到）</label>'
+        +(myHand.length?'<div class="hand-cards">'+myHand.map(handCardHtml).join("")+"</div>"
+          :'<p class="hint">手牌出完了，你安全了 🎉</p>');
+    }
+    if(om.stage==="done"){
+      var omLoser=playerById(om.loserId);
+      html+='<p class="hint" style="text-align:center;font-size:16px;">👻 <b style="color:var(--gold)">'
+        +esc(omLoser?omLoser.name:"")+"</b> 最後剩下鬼牌，輸了！罰酒 2 🍺，其他人各 +2 ⭐</p>";
+      if(isHost){
+        html+=penaltyBtnHtml([om.loserId]);
+        html+='<button class="btn-gold big-btn continueBtn">⏭️ 跳過懲罰，立即下一輪 →</button>';
+      }else html+='<p class="hint">結算中，即將自動下一輪…</p>';
+    }else if(omTurn===myId&&omTarget){
+      var omTp=playerById(omTarget);
+      html+='<label class="lab" style="margin-top:12px;">👉 輪到你！從 '
+        +esc(omTp?omTp.name:"")+' 手上盲抽一張（點一張牌背）</label>'
+        +'<div class="hand-cards">'+Array.from({length:om.counts[omTarget]||0},
+          function(_,i){
+            return '<button class="card-back" data-oldmaid="'+i
+              +'" aria-label="抽第 '+(i+1)+' 張">🂠</button>';
+          }).join("")+"</div>";
+    }else{
+      var omTurnP=playerById(omTurn);
+      html+='<p class="hint" style="text-align:center;">等 '
+        +esc(omTurnP?omTurnP.name:"")+" 抽下家的牌…🃏</p>";
+      if(isHost)html+='<div class="host-tools"><button class="btn-ghost forceOldMaidBtn">⏭️ 主持人代抽一張（強制推進）</button></div>';
+    }
+  }else if(state.phase==="heart"&&state.heart){
+    var ht=state.heart,htTurn=heartCurrentId();
+    var htIn=state.selectedIds.indexOf(myId)>=0&&ht.out.indexOf(myId)<0;
+    html+="<h2>❤️ 心臟病</h2>";
+    if(ht.stage==="slap"){
+      html+='<div class="big-display">🖐️</div>'
+        +'<p class="hint" style="text-align:center;font-size:18px;">喊 '
+        +ht.lastCall+" 翻到 <b style=\"color:var(--gold)\">"
+        +(ht.top?pokerCardLabel(ht.top):"")+"</b>，相同！快拍牌，"
+        +"最慢的人收中央 "+ht.pileCount+" 張 ❤️</p>";
+    }else if(ht.stage==="play"){
+      html+='<div class="heart-top">'
+        +(ht.top?handCardHtml(ht.top):'<div class="hand-card card-empty">🂠</div>')
+        +"</div>"
+        +'<p class="hint" style="text-align:center;">'
+        +(ht.top?"喊 "+ht.lastCall+" 翻到 "+pokerCardLabel(ht.top)+"，":"")
+        +"中央牌堆 "+ht.pileCount+" 張，下一張喊 <b style=\"color:var(--gold)\">"
+        +ht.call+"</b>；翻到相同點數就搶拍，拍錯罰收中央牌 ❤️</p>";
+    }
+    html+='<div class="battle-list">'+ht.order.map(function(id){
+        var p=playerById(id);
+        var face=ht.stage==="done"&&id===ht.loserId?"💀 最後剩牌"
+          :(ht.out.indexOf(id)>=0?"✅ 安全":"🂠 剩 "+(ht.counts[id]||0)+" 張")
+          +(ht.slaps.indexOf(id)>=0?" 🖐️已拍":"");
+        return '<div class="battle-row'+(ht.stage==="done"&&id===ht.loserId?" loser":"")+'">'
+          +avatarHtml(p,"ava-sm")+'<span class="grow">'+esc(p?p.name:"")
+          +(id===myId?"（你）":"")
+          +(ht.stage==="play"&&id===htTurn?" 👈 輪到他翻牌":"")+"</span>"
+          +'<span class="res">'+face+"</span></div>";
+      }).join("")+"</div>";
+    if(ht.stage==="done"){
+      var htLoser=playerById(ht.loserId);
+      html+='<p class="hint" style="text-align:center;font-size:16px;">❤️ <b style="color:var(--gold)">'
+        +esc(htLoser?htLoser.name:"")+"</b> 最後手上還剩牌，輸了！罰酒 2 🍺，其他人各 +2 ⭐</p>";
+      if(isHost){
+        html+=penaltyBtnHtml([ht.loserId]);
+        html+='<button class="btn-gold big-btn continueBtn">⏭️ 跳過懲罰，立即下一輪 →</button>';
+      }else html+='<p class="hint">結算中，即將自動下一輪…</p>';
+    }else{
+      if(ht.stage==="play"&&htTurn===myId)
+        html+='<button class="btn-gold big-btn" id="heartFlipBtn">🃏 翻牌喊 '+ht.call+"</button>";
+      else if(ht.stage==="play"){
+        var htTurnP=playerById(htTurn);
+        html+='<p class="hint" style="text-align:center;">等 '
+          +esc(htTurnP?htTurnP.name:"")+" 翻牌喊 "+ht.call+"…</p>";
+      }
+      if(htIn)
+        html+='<button class="btn-red big-btn heartSlapBtn" '
+          +(ht.slaps.indexOf(myId)>=0?"disabled":"")+">🖐️ 拍牌！"
+          +(ht.stage==="play"?"<small>數字不同就拍會罰收中央牌</small>":"")
+          +"</button>";
+      if(isHost)html+='<div class="host-tools"><button class="btn-ghost forceHeartBtn">'
+        +(ht.stage==="slap"?"⏭️ 主持人強制結算拍牌":"⏭️ 主持人代翻牌（強制推進）")
+        +"</button></div>";
+    }
   }else if(state.phase==="partyResult"&&state.partyResult){
     var pr=state.partyResult;
     html+="<h2>"+esc(pr.title)+"</h2>"
@@ -5042,6 +5602,17 @@ function renderPanel(){
   var dbNext=$("diceBombNextBtn");if(dbNext)dbNext.onclick=hostDiceBombNext;
   var pbNext=$("pokerBombNextBtn");if(pbNext)pbNext.onclick=hostPokerBombNext;
   document.querySelectorAll(".forceBombBtn").forEach(function(b){b.onclick=hostForceBomb;});
+  document.querySelectorAll("[data-oldmaid]").forEach(function(b){
+    b.onclick=function(){sendAction({type:"oldMaidDraw",
+      index:parseInt(b.getAttribute("data-oldmaid"),10)});};
+  });
+  document.querySelectorAll(".forceOldMaidBtn").forEach(function(b){b.onclick=hostForceOldMaid;});
+  var hfBtn=$("heartFlipBtn");
+  if(hfBtn)hfBtn.onclick=function(){sendAction({type:"heartFlip"});};
+  document.querySelectorAll(".heartSlapBtn").forEach(function(b){
+    b.onclick=function(){sendAction({type:"heartSlap"});};
+  });
+  document.querySelectorAll(".forceHeartBtn").forEach(function(b){b.onclick=hostForceHeart;});
   document.querySelectorAll(".bombDiceMinus").forEach(function(bdMinus){bdMinus.onclick=function(){
     var n=state.phase==="diceBomb"&&state.diceBomb?state.diceBomb.order.length
       :(hostPartCount==="all"?activePlayers().length:hostPartCount);

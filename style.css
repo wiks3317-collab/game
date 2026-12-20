@@ -358,3 +358,20 @@
   .tv-keys-hint{color:var(--text-muted);font-size:clamp(13px,1.4vw,19px);font-weight:700;}
   #tvView button:focus{outline:4px solid var(--primary);outline-offset:3px;
     box-shadow:0 0 0 6px rgba(242,179,61,.35);transform:scale(1.04);}
+  /* 抽鬼牌 / 心臟病牌面 */
+  .hand-cards{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:10px 0;}
+  .hand-card{width:54px;height:76px;background:#fff8ea;color:#2b2118;border-radius:12px;border:3px solid #fff;box-shadow:0 8px 18px rgba(0,0,0,.4);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;flex:none;}
+  .hand-card .pc-rank{font-size:24px;line-height:1;}
+  .hand-card .pc-suit{font-size:20px;line-height:1.2;}
+  .hand-card.red-suit{color:#c21837;}
+  .hand-card.joker-card{background:linear-gradient(160deg,#3b2a5e,#1d1433);color:#ffe9b0;border-color:#b388ff;}
+  .hand-card.joker-card .pc-suit{font-size:14px;}
+  .hand-card.card-empty{background:rgba(255,255,255,.1);color:var(--text-muted);border-color:rgba(255,255,255,.3);font-size:32px;}
+  .card-back{width:54px;height:76px;border-radius:12px;font-size:34px;padding:0;flex:none;background:repeating-linear-gradient(45deg,#7a1f2b 0 10px,#a3162b 10px 20px);border:3px solid #fff;color:#fff;box-shadow:0 8px 18px rgba(0,0,0,.4);}
+  .card-back:active{transform:scale(.94);}
+  .heart-top{display:flex;justify-content:center;margin:12px 0 4px;}
+  .heart-top .hand-card{width:84px;height:118px;}
+  .heart-top .hand-card .pc-rank{font-size:38px;}
+  .heart-top .hand-card .pc-suit{font-size:32px;}
+  .heartSlapBtn{min-height:84px;font-size:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:manipulation;-webkit-user-select:none;user-select:none;}
+  .heartSlapBtn small{font-size:13px;font-weight:700;opacity:.9;}
