@@ -335,6 +335,79 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
      && w.state.pokerBomb.cycle === 2);
   w.eval('hostNextRound();');
 
+  // 連續進行：決勝結算 → 自動懲罰 → 懲罰完成自動下一輪同遊戲；主持人結束才回大廳
+  w.eval('AUTO_NEXT_MS=60;hostPenaltyTd=true;hostQuestionMode="random";hostGameType="rps";hostStartParty();');
+  await sleep(50);
+  const contIds = w.state.selectedIds.slice();
+  const contRound = w.state.round;
+  w.eval('state.picks={};'); // 清掉示範玩家舊計時器可能先出的招
+  contIds.forEach(id => w.eval(
+    `handleAction("${id}",{type:"pick",value:"${id === w.myId ? 'rock' : 'scissors'}"});`));
+  ok('battle result schedules auto penalty', w.state.phase === 'battleResult'
+     && w.state.nextAt > Date.now() && w.state.losers.length === contIds.length - 1);
+  await sleep(180);
+  ok('battle auto enters penalty', w.state.phase === 'choose');
+  w.state.losers.slice().forEach(id =>
+    w.eval(`handleAction("${id}",{type:"choose",value:"truth"});`));
+  await sleep(50);
+  ok('battle penalty cards dealt', w.state.phase === 'card');
+  w.state.losers.slice().forEach(id =>
+    w.eval(`handleAction(myId,{type:"resolve",how:"done",target:"${id}"});`));
+  await sleep(180);
+  ok('battle auto next round same game/participants', w.state.phase === 'battle'
+     && w.state.mode === 'rps'
+     && JSON.stringify(w.state.selectedIds) === JSON.stringify(contIds)
+     && w.state.round === contRound + 1);
+  ok('end game button present in game', !!w.document.querySelector('.endPartyBtn'));
+  w.eval('hostEndGame();');
+  ok('host end game returns to lobby', w.state.phase === 'lobby');
+
+  // 連續進行：派對遊戲懲罰關閉時，結算後自動下一輪同遊戲
+  w.eval('hostPenaltyTd=false;hostGameType="password";hostStartParty();');
+  await sleep(50);
+  const pwIds = w.state.selectedIds.slice();
+  const pwRound = w.state.round;
+  w.eval('handleAction(pwCurrentId(),{type:"pwGuess",value:hostPwSecret});');
+  ok('party result schedules auto next', w.state.phase === 'partyResult'
+     && w.state.nextAt > Date.now());
+  await sleep(180);
+  ok('party auto next round same game/participants', w.state.phase === 'password'
+     && JSON.stringify(w.state.selectedIds) === JSON.stringify(pwIds)
+     && w.state.round === pwRound + 1);
+  w.eval('hostEndGame();hostPenaltyTd=true;');
+
+  // 連續進行：炸彈懲罰後自動下一局，輸家先手
+  w.eval('hostGameType="diceBomb";hostStartParty();');
+  await sleep(50);
+  w.eval('state.diceBomb.current=state.diceBomb.target-1;render();');
+  const bombTurn = w.eval('diceBombCurrentId()');
+  w.eval(`handleAction("${bombTurn}",{type:"bombCount",value:1});`);
+  await sleep(180);
+  ok('bomb auto enters penalty', w.state.phase === 'choose'
+     && w.state.losers.includes(bombTurn));
+  w.eval(`handleAction("${bombTurn}",{type:"choose",value:"dare"});`);
+  await sleep(50);
+  w.eval(`handleAction(myId,{type:"resolve",how:"drink",target:"${bombTurn}"});`);
+  await sleep(180);
+  ok('bomb auto next round loser starts', w.state.phase === 'diceBomb'
+     && w.state.diceBomb.stage === 'play' && w.state.diceBomb.round === 2
+     && w.eval('diceBombCurrentId()') === bombTurn);
+  w.eval('hostEndGame();');
+
+  // 主持人結束攔截自動倒數：結算後按結束，不會被自動下一輪拉回去
+  w.eval('hostPenaltyTd=false;hostGameType="rps";hostStartParty();');
+  await sleep(50);
+  w.eval('state.picks={};');
+  w.state.selectedIds.slice().forEach(id => w.eval(
+    `handleAction("${id}",{type:"pick",value:"${id === w.myId ? 'rock' : 'scissors'}"});`));
+  ok('countdown pending before end', w.state.phase === 'battleResult'
+     && w.state.nextAt > Date.now());
+  w.eval('hostEndGame();');
+  await sleep(180);
+  ok('host end intercepts auto next', w.state.phase === 'lobby'
+     && w.state.nextAt === 0);
+  w.eval('AUTO_NEXT_MS=3500;hostPenaltyTd=true;hostQuestionMode="picker";');
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
