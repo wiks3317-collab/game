@@ -284,11 +284,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok('pokerBomb revealed after loss',
      !!w.state.pokerBomb.revealed
      && w.state.selectedIds.every(id => !!w.state.pokerBomb.revealed[id]));
+  // 下一局：只有輸家重新抽牌，其他人維持手上的牌；
+  // 沒牌的人（新加入／重連）補抽，離線／離開者的舊牌清掉
+  const pbCardsBefore = JSON.parse(w.eval('JSON.stringify(hostPokerCards)'));
+  const pbNoCardId = w.state.selectedIds.find(id => id !== pbTurn);
+  w.eval(`delete hostPokerCards["${pbNoCardId}"];hostPokerCards["staleGoneId"]={rank:9,suit:1};`);
   w.eval('hostPokerBombNext();');
+  const pbCardsAfter = JSON.parse(w.eval('JSON.stringify(hostPokerCards)'));
   ok('pokerBomb next round loser starts, cards hidden again',
      w.state.pokerBomb.stage === 'play' && w.state.pokerBomb.round === 2
      && w.eval('pokerBombCurrentId()') === pbTurn
      && !JSON.stringify(w.state).includes('"rank"'));
+  ok('pokerBomb non-losers keep their cards next round',
+     w.state.selectedIds.filter(id => id !== pbTurn && id !== pbNoCardId)
+        .every(id => JSON.stringify(pbCardsAfter[id]) === JSON.stringify(pbCardsBefore[id])));
+  ok('pokerBomb loser redraws a different card',
+     !!pbCardsAfter[pbTurn]
+     && JSON.stringify(pbCardsAfter[pbTurn]) !== JSON.stringify(pbCardsBefore[pbTurn]));
+  ok('pokerBomb player without card is dealt in, stale card cleaned',
+     !!pbCardsAfter[pbNoCardId] && pbCardsAfter.staleGoneId === undefined
+     && Object.keys(pbCardsAfter).every(id => w.state.pokerBomb.order.includes(id)));
+  ok('pokerBomb private view still excludes own card next round',
+     w.eval('myPokerView[myId]') === undefined
+     && w.eval('JSON.stringify(pokerViewFor(myId))') === JSON.stringify(
+          Object.fromEntries(Object.entries(pbCardsAfter).filter(([id]) => id !== w.myId))));
   // 超過 13 重新從 1 開始：current=13 喊 +2 應喊 1、2（先確保不會喊中自己）
   const pbTurn2 = w.eval('pokerBombCurrentId()');
   w.eval(`hostPokerCards["${pbTurn2}"]={rank:13,suit:0};state.pokerBomb.current=13;state.pokerBomb.cycle=1;render();`);

@@ -1364,17 +1364,33 @@ function pokerViewFor(pid){
   });
   return view;
 }
-function dealPokerBomb(starterId,round){
+function dealPokerBomb(starterId,round,redrawId){
   var ids=state.selectedIds.filter(function(id){var p=playerById(id);return p&&p.online;});
   if(ids.length<2)ids=state.selectedIds.slice();
   var order=ids.slice();
   var si=order.indexOf(starterId);
   if(si>0)order=order.slice(si).concat(order.slice(0,si));
+  /* 下一局只有輸家重新抽牌，其他人維持手上的牌；
+     新加入／重連但還沒牌的人補抽，離線或已離開的人清掉牌面。
+     第一局（redrawId 為空）全員重新抽牌。 */
+  var kept={},used={};
+  if(redrawId){
+    ids.forEach(function(id){
+      var c=hostPokerCards[id];
+      if(id!==redrawId&&c&&c.rank>=1&&c.rank<=13&&c.suit>=0&&c.suit<=3){
+        kept[id]=c;used[c.rank+"-"+c.suit]=true;
+      }
+    });
+    /* 輸家舊牌不放回牌堆，確保真的換一張新牌 */
+    var old=hostPokerCards[redrawId];
+    if(old)used[old.rank+"-"+old.suit]=true;
+  }
   var deck=[];
-  for(var r=1;r<=13;r++)for(var su=0;su<4;su++)deck.push({rank:r,suit:su});
+  for(var r=1;r<=13;r++)for(var su=0;su<4;su++)
+    if(!used[r+"-"+su])deck.push({rank:r,suit:su});
   deck=shuffle(deck);
   hostPokerCards={};
-  ids.forEach(function(id){hostPokerCards[id]=deck.pop();});
+  ids.forEach(function(id){hostPokerCards[id]=kept[id]||deck.pop();});
   state.pokerBomb={stage:"play",order:order,turn:0,current:0,cycle:1,
     round:round||1,loserId:null,revealed:null,lastCall:null};
   state.phase="pokerBomb";
@@ -1384,7 +1400,8 @@ function dealPokerBomb(starterId,round){
     if(p.id!==myId&&p.online)
       sendPrivate(p.id,{type:"private",kind:"pokerView",view:pokerViewFor(p.id)});
   });
-  state.message="🃏💣 第 "+state.pokerBomb.round+" 局：每人抽了一張牌，自己的牌自己看不到！"
+  state.message="🃏💣 第 "+state.pokerBomb.round+" 局："
+    +(redrawId?"只有輸家重新抽牌，其他人維持手上的牌！":"每人抽了一張牌，自己的牌自己看不到！")
     +"從 "+playerById(order[0]).name+" 開始輪流喊 +1~3，喊中自己牌面點數的人輸 💥"
     +"（喊超過 13 就重新從 1 開始）";
 }
@@ -1419,7 +1436,7 @@ function handlePokerBomb(pid,msg){
 function hostPokerBombNext(){
   var pb=state.pokerBomb;if(!pb||role!=="host")return;
   if(state.losers.length)state.prevLosers=state.losers.slice();
-  dealPokerBomb(pb.loserId,pb.round+1);
+  dealPokerBomb(pb.loserId,pb.round+1,pb.loserId);
   broadcast();render();demoAuto();
 }
 /* 主持人強制推進：輪到的人沒反應時，主持人代喊 +1 */
@@ -2647,7 +2664,7 @@ function renderPanel(){
       if(hostGameType==="pokerBomb"){
         html+='<p class="hint" style="margin-top:14px;">🃏 每人抽 1 張牌（A=1 … K=13），自己的牌自己看不到、其他人看得到。'
           +'從主持人開始輪流喊 +1~3，喊中自己牌面點數的人輸；喊超過 13 重新從 1 開始（跳過自己點數的人下一圈還有機會中獎）。'
-          +'下一局由輸家先喊、重新抽牌。</p>';
+          +'下一局由輸家先喊，只有輸家重新抽牌，其他人維持手上的牌。</p>';
       }
       if(hostGameType==="td"){
         html+='<label class="lab" style="margin-top:14px;">一次轉幾個人？</label><div class="seg seg-5">'
@@ -3526,9 +3543,9 @@ function renderPanel(){
         +esc(pbLoser?pbLoser.name:"")+"</b> 喊中自己的牌面點數，爆炸了！罰酒 2 🍺，其他人各 +2 ⭐</p>";
       if(isHost){
         html+=penaltyBtnHtml([pb.loserId]);
-        html+='<button class="btn-gold big-btn" id="pokerBombNextBtn">🃏 下一局：輸家先喊、重新抽牌 →</button>'
+        html+='<button class="btn-gold big-btn" id="pokerBombNextBtn">🃏 下一局：輸家重新抽牌並先喊 →</button>'
           +'<div class="host-tools"><button class="btn-ghost endPartyBtn">結束遊戲回大廳</button></div>';
-      }else html+='<p class="hint">等主持人開下一局（輸家先喊）…</p>';
+      }else html+='<p class="hint">等主持人開下一局（只有輸家重新抽牌，其他人維持手上的牌）…</p>';
     }else{
       html+='<p class="hint" style="text-align:center;">輪到 <b style="color:var(--gold)">'
         +esc(pbP?pbP.name:"")+(pbTurn===myId?"（你）":"")+"</b> 喊 +1~3</p>";
