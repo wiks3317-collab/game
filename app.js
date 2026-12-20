@@ -279,7 +279,7 @@ var buildEmojiPick;
   applyTheme(autoKey);
 })();
 
-/* 分享連結帶 ?room=XXXXXX 時自動填入房間碼；並預填上次的名字/頭像/房間碼 */
+/* 分享連結帶 ?room=XXXXXX 時自動填入房間碼；頭像預填上次的，名字隨機、房間碼預設空白 */
 (function(){
   try{
     var saved=JSON.parse(localStorage.getItem("party-profile")||"null");
@@ -290,7 +290,6 @@ var buildEmojiPick;
       if(saved.avatar&&safeAvatar(saved.avatar)){myAvatar=saved.avatar;
         $("avatarPreview").innerHTML='<img src='+myAvatar+' alt="我的大頭貼">';}
       else if(saved.emoji)$("avatarPreview").innerHTML=esc(saved.emoji);
-      if(saved.room)$("roomInput").value=saved.room;
       if(typeof buildEmojiPick==="function")buildEmojiPick();
     }
     var m=location.search.match(/[?&]room=(\d{6})/);

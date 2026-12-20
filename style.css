@@ -17,8 +17,8 @@
     --text:var(--ink); --text-muted:var(--muted); --border:var(--line);
     --primary:var(--gold); --on-primary:#3a2603;
     --accent:var(--accent1); --danger:var(--red);
-    --font-body:"Inter","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
-    --font-heading:"Noto Serif TC","Noto Sans TC",serif;
+    --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    --font-heading:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
     --radius-sm:12px; --radius-md:16px; --radius-lg:22px;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
@@ -242,3 +242,4 @@
   button,input[type=text],select,textarea,.seg button,.mode-grid button,.loser-pick button,.qbank button,.battle-row,.event-banner,.err,.roomcode,.upload-btn{border-radius:16px;}
   .panel,.big-btn,.qcard,.colorcard,.playing-card,.reaction-pad,.tap-pad,.keypad button,.keypad-display,.choose-grid button,.rps button,.physical-task,.qr-box{border-radius:22px;}
   .chip,.team-tag,.level-badge,.toast{border-radius:999px;}
+  body,button,input,select,textarea,h1,h2,h3{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;}
