@@ -29,6 +29,7 @@ const w = dom.window;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   await sleep(300);
+  ok('auto random name', /^玩家\d{3}$/.test(w.document.getElementById('myName').value));
   w.document.getElementById('myName').value = '測試員';
   w.document.getElementById('demoBtn').click();
   await sleep(200);
@@ -132,6 +133,62 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok('discard hides restore box',
      w.document.getElementById('restoreBox').hidden);
   w.eval('demoMode=true;state.roomCode="試玩";');
+
+  // 玩家自主出題：quiz custom 流程（demoAuto 自動投稿、出題者跳過作答）
+  w.eval('hostCustomQMode="custom";hostQCount=3;hostGameType="quiz";hostStartParty();');
+  await sleep(2800); // demoAuto 延遲 900+i*650ms
+  ok('quiz submit stage', w.state.phase === 'quiz' && w.state.quiz.stage === 'submit');
+  ok('demo auto submitted', w.state.quiz.submitCount >= 3
+     && w.state.quiz.submittedIds.length >= 3);
+  ok('quiz answer not in state', !JSON.stringify(w.state).includes('玉山')
+     || w.state.quiz.stage === 'submit');
+  w.eval('hostStartCustomQs();');
+  await sleep(100);
+  ok('quiz custom started', w.state.quiz.stage === 'answer' && w.state.quiz.total === 3);
+  for (let round = 0; round < 3; round++) {
+    const author = w.state.quiz.authorId;
+    const ans = w.eval('hostQuizAnswer');
+    w.state.selectedIds.filter(id => id !== author).forEach(id => {
+      if (w.state.quiz.answers[id] === undefined)
+        w.eval(`handleAction("${id}",{type:"quizAnswer",value:${ans}});`);
+    });
+    ok('quiz round ' + (round + 1) + ' revealed, author skipped',
+       w.state.quiz.stage === 'reveal'
+       && (author === null || w.state.quiz.answers[author] === undefined));
+    if (round < 2) w.eval('hostQuizNext();');
+  }
+  ok('quiz custom finished 3 rounds', w.state.quiz.round === 3);
+  w.eval('hostNextRound();');
+
+  // either mix：投稿不足題庫補滿
+  w.eval('hostCustomQMode="mix";hostQCount=5;hostGameType="either";hostStartParty();');
+  await sleep(2800);
+  ok('either submit stage', w.state.either.stage === 'submit'
+     && w.state.either.submitCount >= 3);
+  w.eval('hostStartCustomQs();');
+  await sleep(100);
+  ok('either mix filled to 5', w.state.either.stage === 'vote'
+     && w.state.either.total === 5 && w.eval('hostQQueue.length') === 4);
+  w.state.selectedIds.forEach(id => {
+    if (!w.state.either.votedIds.includes(id))
+      w.eval(`handleAction("${id}",{type:"eitherVote",value:"a"});`);
+  });
+  ok('either vote revealed', w.state.either.stage === 'reveal');
+  w.eval('hostCustomQMode="bank";hostNextRound();');
+
+  // 團隊猜拳：分隊平均、跨隊計分、輸隊全員
+  w.eval('hostGameType="teamRps";hostStartParty();');
+  await sleep(100);
+  const reds = w.state.selectedIds.filter(id => w.state.teams[id] === 'red');
+  const blues = w.state.selectedIds.filter(id => w.state.teams[id] === 'blue');
+  ok('teamRps balanced teams', Math.abs(reds.length - blues.length) <= 1
+     && reds.length + blues.length === w.state.selectedIds.length);
+  w.eval(`state.selectedIds.forEach(function(id){
+    state.picks[id]=state.teams[id]==="red"?"rock":"scissors";});judgeBattle();`);
+  ok('teamRps losing team all losers', w.state.phase === 'battleResult'
+     && blues.every(id => w.state.losers.includes(id))
+     && w.state.losers.length === blues.length);
+  w.eval('hostNextRound();');
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

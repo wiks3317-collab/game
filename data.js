@@ -234,10 +234,11 @@ var MODES = {
   physical:{label:"實體挑戰",emoji:"🏃",diff:"中等",desc:"手機出題、現場真人對決，主持人判定輸家"},
   team:{label:"分隊連點協力",emoji:"🔴🔵",diff:"團隊",desc:"分紅藍兩隊，10 秒連點累積，總數少的全隊輸"},
   teamDice:{label:"團隊骰子比大小",emoji:"🎲🔴🔵",diff:"團隊",desc:"分紅藍兩隊各擲骰子，總點數少的全隊輸"},
-  teamReaction:{label:"團隊反應速度",emoji:"⚡🔴🔵",diff:"團隊",desc:"分紅藍兩隊比反應，總時間慢的全隊輸，搶跑重罰"}
+  teamReaction:{label:"團隊反應速度",emoji:"⚡🔴🔵",diff:"團隊",desc:"分紅藍兩隊比反應，總時間慢的全隊輸，搶跑重罰"},
+  teamRps:{label:"團隊猜拳",emoji:"✊🔴🔵",diff:"團隊",desc:"分紅藍兩隊同時出拳，跨隊兩兩對決計分，總分少的全隊輸"}
 };
-var MODE_ORDER = ["rps","color","dice","poker","reaction","physical","team","teamDice","teamReaction"];
-function isTeamMode(m){return m==="team"||m==="teamDice"||m==="teamReaction";}
+var MODE_ORDER = ["rps","color","dice","poker","reaction","physical","team","teamDice","teamReaction","teamRps"];
+function isTeamMode(m){return m==="team"||m==="teamDice"||m==="teamReaction"||m==="teamRps";}
 function isBattleGame(k){return MODE_ORDER.indexOf(k)>=0;}
 var GAME_TYPES = {
   td:{label:"真心話大冒險",emoji:"🎭",desc:"轉盤抽人，被抽中直接選真心話／大冒險"},
@@ -261,17 +262,18 @@ var GAME_TYPES = {
   physical:{label:"實體挑戰",emoji:"🏃",desc:"手機出題、現場真人對決，主持人判定輸家"},
   team:{label:"分隊連點協力",emoji:"🔴🔵",desc:"分紅藍兩隊，10 秒連點累積，總數少的全隊輸"},
   teamDice:{label:"團隊骰子比大小",emoji:"🎲🔴🔵",desc:"分紅藍兩隊各擲骰子，總點數少的全隊輸"},
-  teamReaction:{label:"團隊反應速度",emoji:"⚡🔴🔵",desc:"分紅藍兩隊比反應，總時間慢的全隊輸"}
+  teamReaction:{label:"團隊反應速度",emoji:"⚡🔴🔵",desc:"分紅藍兩隊比反應，總時間慢的全隊輸"},
+  teamRps:{label:"團隊猜拳",emoji:"✊🔴🔵",desc:"分紅藍兩隊同時出拳，跨隊兩兩計分，總分少的全隊輸"}
 };
 var GAME_GROUPS = [
   {label:"🎭 真心話大冒險",keys:["td"]},
   {label:"🎉 派對遊戲",keys:["password","undercover","either","describe","king","seven","idiom","quiz","draw","elim","avg","liar"]},
   {label:"⚔️ 決勝小遊戲",keys:["rps","color","dice","poker","reaction","physical"]},
-  {label:"🔴🔵 團隊遊戲",keys:["team","teamDice","teamReaction"]}
+  {label:"🔴🔵 團隊遊戲",keys:["team","teamDice","teamReaction","teamRps"]}
 ];
 var GAME_MIN = {td:1,password:2,undercover:4,either:3,describe:3,king:3,seven:2,
   idiom:2,quiz:2,draw:3,elim:3,avg:3,liar:2,rps:2,color:2,dice:2,poker:2,
-  reaction:2,physical:2,team:4,teamDice:4,teamReaction:4};
+  reaction:2,physical:2,team:4,teamDice:4,teamReaction:4,teamRps:4};
 var IDIOM_STARTS = ["一心一意","三心二意","五顏六色","七上八下","九牛一毛","十全十美",
   "天長地久","山明水秀","風和日麗","心想事成","馬到成功","龍馬精神","虎頭蛇尾","雞飛狗跳"];
 var QUIZ_QS = [
