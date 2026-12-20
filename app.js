@@ -149,11 +149,13 @@ function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 /* CSS 繪製骰面：白底圓角方塊＋深色大圓點（1 點紅色大點，台灣骰子習慣），快速可判讀。
    sizeClass: die-lg / die-md（預設）/ die-sm / die-xs */
-var DICE_PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+var DICE_PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[25,25],[50,50],[75,75]],
+  4:[[28,28],[72,28],[28,72],[72,72]],5:[[25,25],[75,25],[50,50],[25,75],[75,75]],
+  6:[[28,22],[72,22],[28,50],[72,50],[28,78],[72,78]]};
 function diceHTML(n,sizeClass){
   n=Math.max(1,Math.min(6,n|0||1));
-  var cells="";
-  for(var i=0;i<9;i++)cells+='<span class="pip'+(DICE_PIPS[n].indexOf(i)>=0?" on":"")+'"></span>';
+  var cells=DICE_PIPS[n].map(function(p){
+    return '<span class="pip" style="left:'+p[0]+'%;top:'+p[1]+'%"></span>';}).join("");
   return '<span class="die '+(sizeClass||"die-md")+(n===1?" die-one":"")+'" role="img" aria-label="'+n+' 點">'+cells+"</span>";
 }
 function diceRowHTML(dice,sizeClass){

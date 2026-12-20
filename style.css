@@ -275,10 +275,9 @@
   .mini-range{display:flex;gap:10px;align-items:center;justify-content:center;margin:12px 0;}
   .mini-range input{max-width:130px;text-align:center;}
   /* CSS 骰面：白底圓角＋深色大圓點，1 點紅色大點 */
-  .die{display:inline-grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);background:linear-gradient(145deg,#ffffff,#e8e2d4);border:2px solid #b8ab8d;border-radius:18%;box-shadow:0 3px 8px rgba(0,0,0,.35),inset 0 -3px 6px rgba(0,0,0,.12);vertical-align:middle;flex:none;padding:12%;box-sizing:border-box;}
-  .die .pip{border-radius:50%;}
-  .die .pip.on{background:#22242a;width:88%;height:88%;margin:auto;box-shadow:inset 0 1px 2px rgba(0,0,0,.5);}
-  .die-one .pip.on{background:#d7263d;width:150%;height:150%;}
+  .die{position:relative;display:inline-block;background:linear-gradient(145deg,#ffffff,#e8e2d4);border:2px solid #b8ab8d;border-radius:18%;box-shadow:0 3px 8px rgba(0,0,0,.35),inset 0 -3px 6px rgba(0,0,0,.12);vertical-align:middle;flex:none;box-sizing:border-box;}
+  .die .pip{position:absolute;width:23%;height:23%;border-radius:50%;background:#22242a;transform:translate(-50%,-50%);box-shadow:inset 0 1px 2px rgba(0,0,0,.5);}
+  .die-one .pip{background:#d7263d;width:42%;height:42%;}
   .die-lg{width:84px;height:84px;}
   .die-md{width:52px;height:52px;}
   .die-sm{width:34px;height:34px;border-width:1.5px;}
