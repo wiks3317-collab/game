@@ -39,3 +39,13 @@ jobs:
                   print('missing local file:', href); fail = 1
           sys.exit(fail)
           PY
+      - name: Syntax check split JS files
+        run: |
+          node --check app.js
+          node --check data.js
+          node --check sw.js
+      - name: Run jsdom tests
+        working-directory: tests
+        run: |
+          npm install --no-audit --no-fund
+          npm test
