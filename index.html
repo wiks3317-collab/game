@@ -33,7 +33,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
-<link rel="stylesheet" href="style.css?v=20261220m">
+<link rel="stylesheet" href="style.css?v=20261220n">
 </head>
 <body>
 <canvas id="snow" aria-hidden="true"></canvas>
@@ -64,6 +64,14 @@
       </div>
     </div>
 
+    <div class="panel sound-panel">
+      <div class="sound-bar">
+        <span class="sound-label">🎵 背景音樂依節日主題自動切換，操作與勝負都有音效（首次點按後才出聲）</span>
+        <button class="btn-ghost sound-toggle" data-sound="music" aria-pressed="true">🎵 音樂開</button>
+        <button class="btn-ghost sound-toggle" data-sound="sfx" aria-pressed="true">🔊 音效開</button>
+      </div>
+    </div>
+
     <div class="panel" id="restoreBox" hidden>
       <h2>🔁 恢復上次的房間</h2>
       <p class="hint" id="restoreText" style="margin:0;"></p>
@@ -88,6 +96,13 @@
         <input type="text" id="roomInput" class="code-input" maxlength="6" inputmode="numeric" pattern="[0-9]*" placeholder="6 位數字房間碼" autocomplete="off" aria-label="房間碼">
         <button class="btn-green big-btn" id="joinBtn" style="margin-top:auto;">加入房間</button>
       </div>
+    </div>
+
+    <div class="panel" id="tvPanel">
+      <h2>📺 電視觀戰</h2>
+      <p class="hint" style="margin:0;">把遊戲投到電視大螢幕看大家玩：輸入房間碼以觀戰者身分加入，唯讀、不佔玩家名額、不影響遊戲，也不會顯示任何人的牌面或秘密。Google TV / Samsung / LG 內建瀏覽器都能開，也可以直接用網址 <b>?tv=房間碼</b> 直達。</p>
+      <input type="text" id="tvRoomInput" class="code-input" maxlength="6" inputmode="numeric" pattern="[0-9]*" placeholder="6 位數字房間碼" autocomplete="off" aria-label="電視觀戰房間碼">
+      <button class="btn-gold big-btn" id="tvJoinBtn">📺 加入電視觀戰</button>
     </div>
 
     <div class="panel" id="miniPanel">
@@ -115,6 +130,9 @@
       <button class="btn-ghost" id="copyCodeBtn">複製房間碼</button>
       <button class="btn-ghost" id="shareBtn">📤 分享邀請連結</button>
       <button class="btn-ghost" id="qrBtn" aria-expanded="false" aria-controls="qrPanel">📷 QR Code</button>
+      <button class="btn-ghost" id="tvLinkBtn">📺 電視連結</button>
+      <button class="btn-ghost sound-toggle" data-sound="music" aria-pressed="true">🎵 音樂開</button>
+      <button class="btn-ghost sound-toggle" data-sound="sfx" aria-pressed="true">🔊 音效開</button>
       <button class="btn-ghost" id="leaveBtn">離開</button>
     </div>
     <div class="qr-panel" id="qrPanel">
@@ -152,9 +170,21 @@
 
   <footer>喝酒不開車，開車不喝酒 · 未滿 18 歲請勿飲酒<br>題目太辣可以換題（喝 1 口），真的不想就直接罰酒，開心最重要。</footer>
 </div>
+<section id="tvView" hidden aria-label="電視觀戰畫面">
+  <div class="tv-shell">
+    <div id="tvContent"></div>
+    <div class="tv-controls">
+      <button class="btn-ghost sound-toggle" data-sound="music" aria-pressed="true">🎵 音樂開</button>
+      <button class="btn-ghost sound-toggle" data-sound="sfx" aria-pressed="true">🔊 音效開</button>
+      <button class="btn-gold" id="tvRetryBtn" hidden>🔁 重新連線</button>
+      <button class="btn-ghost" id="tvLeaveBtn">離開觀戰</button>
+      <span class="tv-keys-hint">遙控器方向鍵移動、OK 確認</span>
+    </div>
+  </div>
+</section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="data.js?v=20261220m"></script>
-<script src="app.js?v=20261220m"></script>
+<script src="data.js?v=20261220n"></script>
+<script src="app.js?v=20261220n"></script>
 </body>
 </html>

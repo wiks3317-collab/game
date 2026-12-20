@@ -415,6 +415,135 @@ async function waitFor(cond, timeout = 8000) {
      && w.state.nextAt === 0);
   w.eval('AUTO_NEXT_MS=3500;hostPenaltyTd=true;hostQuestionMode="picker";');
 
+
+  // 音效模組：存在、12 主題 BGM、開關與 localStorage、無 AudioContext 靜默降級
+  w.eval('hostEndGame();');
+  ok('SFX module exists', !!w.SFX && typeof w.SFX.play === 'function'
+     && typeof w.SFX.toggleMusic === 'function' && typeof w.SFX.toggleSfx === 'function');
+  ok('BGM tracks cover all 12 themes',
+     w.eval('Object.keys(THEMES).every(function(k){return !!BGM_TRACKS[k];})')
+     && w.eval('Object.keys(BGM_TRACKS).length') === 12);
+  ok('sound default on', w.SFX.isMusicOn() && w.SFX.isSfxOn());
+  w.SFX.setMusic(false);
+  ok('music toggle off + remembered', !w.SFX.isMusicOn()
+     && w.localStorage.getItem('party-sound-music') === '0');
+  w.SFX.setMusic(true);
+  ok('music toggle on + remembered', w.SFX.isMusicOn()
+     && w.localStorage.getItem('party-sound-music') === '1');
+  w.SFX.setSfx(false);
+  ok('sfx toggle off + remembered', !w.SFX.isSfxOn()
+     && w.localStorage.getItem('party-sound-sfx') === '0'
+     && w.SFX.play('win') === false);
+  w.SFX.setSfx(true);
+  ok('no AudioContext in jsdom degrades silently',
+     w.SFX.supported() === false && w.SFX.play('click') === false);
+  w.eval('applyTheme("halloween");');
+  ok('BGM follows theme (halloween)', w.SFX.theme() === 'halloween');
+  w.eval('applyTheme("xmas");');
+  ok('BGM follows theme (xmas)', w.SFX.theme() === 'xmas');
+  ok('sound toggle buttons present (entry+room)',
+     w.document.querySelectorAll('.sound-toggle').length >= 4);
+  const allIds = [...w.document.querySelectorAll('[id]')].map(e => e.id);
+  ok('no duplicate ids', new Set(allIds).size === allIds.length);
+  ok('asset version bumped to n', html.includes('20261220n') && !html.includes('20261220m'));
+
+  // 電視觀戰：加入不進玩家列表、不佔名額、只收公開 state
+  const playersBefore = w.state.players.length;
+  const fakeTv = { peer: 'tvFake1', sent: [], handlers: {},
+    on(ev, fn) { this.handlers[ev] = fn; },
+    send(m) { this.sent.push(m); } };
+  w.__fakeTv = fakeTv;
+  w.eval('demoMode=false;setupHostConn(window.__fakeTv);');
+  fakeTv.handlers.data({ type: 'spectate' });
+  ok('spectator does not join players', w.state.players.length === playersBefore
+     && !w.state.players.some(p => p.id === 'tvFake1'));
+  ok('spectator counted separately', w.state.spectatorCount === 1);
+  ok('spectator receives spectateState',
+     fakeTv.sent.length >= 1 && fakeTv.sent[0].type === 'spectateState'
+     && fakeTv.sent[0].state.players.length === playersBefore);
+  fakeTv.sent.length = 0;
+  w.eval('broadcast();');
+  ok('broadcast pushes public state to spectator',
+     fakeTv.sent.length === 1 && fakeTv.sent[0].type === 'spectateState');
+  fakeTv.handlers.data({ type: 'pick', value: 'rock' });
+  ok('spectator action ignored', w.state.players.length === playersBefore
+     && Object.keys(w.state.picks || {}).length === 0);
+  fakeTv.handlers.close();
+  ok('spectator disconnect clears count', w.state.spectatorCount === 0);
+  w.eval('demoMode=true;');
+
+  // 觀戰 state 不含秘密：臥底詞
+  w.eval('while(activePlayers().length<5)hostAddDemo();render();');
+  w.eval('hostGameType="undercover";hostStartParty();');
+  await sleep(50);
+  let pub = w.eval('publicStateForSpectator()');
+  const ucWords = w.eval('Object.values(hostUcWords)');
+  ok('spectator state hides undercover words',
+     pub.uc.civWord === null && pub.uc.spyWord === null
+     && ucWords.every(word => !JSON.stringify(pub).includes(word)));
+  w.eval('hostEndGame();');
+
+  // 觀戰 state 不含秘密：撲克炸彈牌面 + 非參加者拿不到牌面視圖
+  w.eval('hostGameType="pokerBomb";hostStartParty();');
+  await sleep(50);
+  pub = w.eval('publicStateForSpectator()');
+  ok('spectator state hides poker cards',
+     pub.pokerBomb.revealed === null && !JSON.stringify(pub).includes('"rank"'));
+  ok('non-participant poker view is empty',
+     Object.keys(w.eval('pokerViewFor("nobody123")')).length === 0);
+  const pbIds = w.state.selectedIds.slice();
+  const pbView = w.eval(`pokerViewFor("${pbIds[0]}")`);
+  ok('participant poker view excludes own card',
+     !pbView[pbIds[0]] && Object.keys(pbView).length === pbIds.length - 1);
+  w.eval('hostEndGame();');
+
+  // 觀戰 state 不含秘密：搶答答案/作答、決勝出招、轉盤劇透
+  w.eval('hostCustomQMode="bank";hostGameType="quiz";hostStartParty();');
+  await sleep(50);
+  pub = w.eval('publicStateForSpectator()');
+  ok('spectator state hides quiz answer',
+     pub.quiz.result === null && Object.keys(pub.quiz.answers).length === 0);
+  w.eval('hostEndGame();');
+  w.eval('hostGameType="dice";hostStartParty();');
+  await sleep(50);
+  const diceId = w.state.selectedIds[0];
+  w.eval(`handleAction("${diceId}",{type:"pick",value:1});`);
+  pub = w.eval('publicStateForSpectator()');
+  ok('spectator state hides battle picks before result',
+     Object.keys(pub.picks).length === 0);
+  w.eval('hostEndGame();');
+  w.eval('hostGameType="td";hostSpin();');
+  pub = w.eval('publicStateForSpectator()');
+  ok('spectator state hides spin result before reveal',
+     pub.phase === 'spinning' && pub.selectedIds.length === 0);
+  w.eval('hostEndGame();');
+
+  // 觀戰 state 不含秘密：吹牛骰子、國王號碼
+  w.eval('hostGameType="liar";hostStartParty();');
+  await sleep(50);
+  pub = w.eval('publicStateForSpectator()');
+  ok('spectator state hides liar dice', pub.liar.revealed === null
+     && pub.liar.lastResult === null);
+  w.eval('hostEndGame();');
+  // 國王未下令前號碼對照不公開（直接構造，避免 demo 國王自動下令）
+  w.eval(`state.phase="king";hostKingNums={};hostKingNums[state.players[1].id]=1;
+    state.king={kingId:state.players[0].id,maxNum:3,command:null,targetNum:null,
+      drinks:1,reveal:hostKingNums};`);
+  pub = w.eval('publicStateForSpectator()');
+  ok('spectator state hides king numbers', pub.king.reveal === null);
+  w.eval('hostEndGame();');
+
+  // 電視大螢幕渲染：排行/階段顯示，離開觀戰回入口
+  w.eval('role="spectator";state=publicStateForSpectator();showTvScreen("");render();');
+  ok('tv view shows ranking and phase',
+     !w.document.getElementById('tvView').hidden
+     && w.document.getElementById('tvContent').innerHTML.includes('玩家與罰酒排行')
+     && w.document.getElementById('tvContent').innerHTML.includes('大廳等待'));
+  w.eval('leaveSpectator();');
+  ok('leave spectator back to entry',
+     w.document.getElementById('tvView').hidden
+     && w.document.getElementById('entry').style.display !== 'none');
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

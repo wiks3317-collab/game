@@ -32,6 +32,437 @@ function detectTheme(now){
   });
   return best?best.key:"party";
 }
+/* ============ 音效（全部 WebAudio 合成，不用外部音檔）============
+   BGM：12 個節日主題各有自己的旋律/音色/節奏（簡單音階序列＋振盪器），
+   音量壓低當背景；操作/勝負音效同樣即時合成。瀏覽器自動播放限制：
+   首次使用者互動（點按/按鍵）後才建立 AudioContext 並開始出聲。
+   無 AudioContext（jsdom、舊電視瀏覽器）時全部靜默降級，不影響遊戲。
+   音樂與音效可分別開關，localStorage 記住，預設開啟。 */
+var BGM_TRACKS={
+  /* notes/bass 為 MIDI 音高（0=休止），每格八分音符，32 格一循環 */
+  party:{bpm:132,wave:"triangle",vol:.042,bassWave:"sine",bassVol:.05,
+    notes:[72,0,76,0,79,0,76,0,81,0,79,76,74,0,72,0,72,0,76,0,79,0,84,0,79,76,74,72,74,0,0,0],
+    bass:[48,0,55,0,48,0,55,0,53,0,57,0,55,0,50,0,48,0,55,0,48,0,55,0,53,0,55,0,48,0,0,0]},
+  newyear:{bpm:140,wave:"triangle",vol:.04,bell:true,bassWave:"sine",bassVol:.045,
+    notes:[72,76,79,84,0,79,84,0,86,84,79,76,79,0,0,0,72,76,79,84,0,88,86,84,79,76,74,76,72,0,0,0],
+    bass:[48,0,0,55,0,0,53,0,55,0,0,50,55,0,0,0,48,0,0,55,0,0,53,0,55,0,50,0,48,0,0,0]},
+  cny:{bpm:112,wave:"triangle",vol:.045,bassWave:"sine",bassVol:.06,
+    notes:[69,0,72,74,76,0,74,72,74,0,69,0,67,0,0,0,69,0,72,74,79,0,76,74,72,74,69,0,69,0,0,0],
+    bass:[45,0,0,0,52,0,0,0,50,0,0,0,52,0,0,0,45,0,0,0,52,0,0,0,50,52,45,0,45,0,0,0]},
+  valentine:{bpm:84,wave:"sine",vol:.05,bassWave:"sine",bassVol:.04,
+    notes:[72,0,0,71,69,0,0,67,69,0,0,71,72,0,0,0,74,0,0,72,71,0,0,69,67,0,69,0,72,0,0,0],
+    bass:[53,0,0,0,57,0,0,0,55,0,0,0,60,0,0,0,53,0,0,0,57,0,0,0,55,0,53,0,48,0,0,0]},
+  lantern:{bpm:96,wave:"triangle",vol:.042,bell:true,bassWave:"sine",bassVol:.045,
+    notes:[74,0,76,79,81,0,79,76,74,0,72,74,69,0,0,0,74,0,76,79,84,0,81,79,76,74,72,74,69,0,0,0],
+    bass:[50,0,0,57,0,0,55,0,53,0,50,0,45,0,0,0,50,0,0,57,0,0,55,0,53,0,52,0,50,0,0,0]},
+  mothers:{bpm:88,wave:"sine",vol:.05,bassWave:"sine",bassVol:.04,
+    notes:[72,0,76,0,79,0,76,0,77,0,76,74,72,0,0,0,74,0,77,0,81,0,79,77,76,74,72,74,72,0,0,0],
+    bass:[48,0,0,0,53,0,0,0,55,0,0,0,48,0,0,0,50,0,0,0,53,0,0,0,55,0,53,0,48,0,0,0]},
+  dragonboat:{bpm:128,wave:"sawtooth",vol:.02,bassWave:"sine",bassVol:.085,
+    notes:[69,0,69,72,74,0,72,69,67,0,69,0,64,0,0,0,69,0,69,72,76,0,74,72,74,72,69,67,69,0,0,0],
+    bass:[36,0,36,0,43,0,36,0,36,0,36,0,43,0,0,0,36,0,36,0,43,0,36,0,41,0,43,0,36,0,0,0]},
+  fathers:{bpm:92,wave:"triangle",vol:.045,bassWave:"sine",bassVol:.05,
+    notes:[67,0,72,0,76,0,72,0,74,0,72,71,67,0,0,0,69,0,74,0,77,0,74,0,76,74,72,71,72,0,0,0],
+    bass:[48,0,0,55,0,0,53,0,55,0,0,50,48,0,0,0,53,0,0,57,0,0,55,0,53,0,55,0,48,0,0,0]},
+  qixi:{bpm:80,wave:"sine",vol:.045,bell:true,bassWave:"sine",bassVol:.035,
+    notes:[81,0,0,79,76,0,0,74,76,0,0,79,81,0,0,0,84,0,0,81,79,0,0,76,74,0,76,0,81,0,0,0],
+    bass:[57,0,0,0,64,0,0,0,62,0,0,0,57,0,0,0,53,0,0,0,57,0,0,0,55,0,57,0,57,0,0,0]},
+  midautumn:{bpm:76,wave:"sine",vol:.05,bassWave:"sine",bassVol:.04,
+    notes:[74,0,0,72,69,0,0,67,69,0,0,72,74,0,0,0,76,0,0,74,72,0,0,69,67,0,69,0,74,0,0,0],
+    bass:[50,0,0,0,57,0,0,0,53,0,0,0,50,0,0,0,55,0,0,0,57,0,0,0,53,0,52,0,50,0,0,0]},
+  halloween:{bpm:72,wave:"sawtooth",vol:.022,bassWave:"triangle",bassVol:.05,
+    notes:[62,0,0,63,62,0,0,58,57,0,0,0,62,0,0,0,62,0,0,68,67,0,0,63,62,0,58,0,57,0,0,0],
+    bass:[38,0,0,0,38,0,0,0,34,0,0,0,38,0,0,0,38,0,0,0,44,0,0,0,39,0,34,0,38,0,0,0]},
+  xmas:{bpm:120,wave:"triangle",vol:.042,bell:true,bassWave:"sine",bassVol:.045,
+    notes:[76,76,76,0,76,76,76,0,76,79,72,74,76,0,0,0,77,77,77,77,77,76,76,76,76,74,74,76,74,0,79,0],
+    bass:[48,0,55,0,48,0,55,0,48,0,55,0,48,0,0,0,53,0,57,0,53,0,48,0,55,0,50,0,48,0,0,0]}
+};
+var SFX=(function(){
+  var ctx=null,musicGain=null,sfxGain=null,noiseBuf=null;
+  var unlocked=false,themeKey="party",bgmTimer=null,bgmStep=0,bgmNextAt=0;
+  var lastPlay={},countTimers=[];
+  function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+  function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+  var musicOn=lsGet("party-sound-music")!=="0";
+  var sfxOn=lsGet("party-sound-sfx")!=="0";
+  function supported(){
+    return typeof window!=="undefined"
+      &&!!(window.AudioContext||window.webkitAudioContext);
+  }
+  function ensureCtx(){
+    if(ctx)return true;
+    if(!supported())return false;
+    try{
+      var AC=window.AudioContext||window.webkitAudioContext;
+      ctx=new AC();
+      musicGain=ctx.createGain();musicGain.gain.value=1;musicGain.connect(ctx.destination);
+      sfxGain=ctx.createGain();sfxGain.gain.value=1;sfxGain.connect(ctx.destination);
+      var len=ctx.sampleRate*1;
+      noiseBuf=ctx.createBuffer(1,len,ctx.sampleRate);
+      var d=noiseBuf.getChannelData(0);
+      for(var i=0;i<len;i++)d[i]=Math.random()*2-1;
+      return true;
+    }catch(e){ctx=null;return false;}
+  }
+  function mf(m){return 440*Math.pow(2,(m-69)/12);}
+  function tone(freq,delay,dur,wave,vol,dest,slideTo){
+    if(!ctx)return;
+    try{
+      var t=ctx.currentTime+(delay||0);
+      var o=ctx.createOscillator(),g=ctx.createGain();
+      o.type=wave||"sine";o.frequency.setValueAtTime(freq,t);
+      if(slideTo)o.frequency.exponentialRampToValueAtTime(Math.max(20,slideTo),t+dur);
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t+0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      o.connect(g);g.connect(dest||sfxGain);
+      o.start(t);o.stop(t+dur+0.05);
+    }catch(e){}
+  }
+  function noise(delay,dur,vol,fType,fFrom,fTo){
+    if(!ctx||!noiseBuf)return;
+    try{
+      var t=ctx.currentTime+(delay||0);
+      var src=ctx.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+      var f=ctx.createBiquadFilter();f.type=fType||"lowpass";
+      f.frequency.setValueAtTime(fFrom||1200,t);
+      if(fTo)f.frequency.exponentialRampToValueAtTime(Math.max(30,fTo),t+dur);
+      var g=ctx.createGain();
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      src.connect(f);f.connect(g);g.connect(sfxGain);
+      src.start(t);src.stop(t+dur+0.05);
+    }catch(e){}
+  }
+  function seq(notes,wave,vol,stepDur,noteDur){
+    notes.forEach(function(m,i){
+      if(m)tone(mf(m),i*(stepDur||0.11),noteDur||0.22,wave||"triangle",vol||0.09);
+    });
+  }
+  /* ---- BGM 排程 ---- */
+  function scheduleStep(track,step,when){
+    var delay=when-ctx.currentTime;
+    var stepDur=60/track.bpm/2;
+    var m=track.notes[step%track.notes.length];
+    if(m){
+      tone(mf(m),delay,stepDur*1.7,track.wave,track.vol,musicGain);
+      if(track.bell)tone(mf(m)*2,delay,stepDur*1.2,"sine",track.vol*0.35,musicGain);
+    }
+    var b=track.bass[step%track.bass.length];
+    if(b)tone(mf(b),delay,stepDur*1.9,track.bassWave||"sine",track.bassVol||0.05,musicGain);
+  }
+  function bgmTick(){
+    if(!ctx||!musicOn)return;
+    var track=BGM_TRACKS[themeKey]||BGM_TRACKS.party;
+    var stepDur=60/track.bpm/2;
+    if(bgmNextAt<ctx.currentTime)bgmNextAt=ctx.currentTime+0.06;
+    while(bgmNextAt<ctx.currentTime+0.35){
+      scheduleStep(track,bgmStep,bgmNextAt);
+      bgmStep++;bgmNextAt+=stepDur;
+    }
+  }
+  function startBgm(){
+    if(!musicOn||!unlocked||!ensureCtx())return;
+    if(ctx.state==="suspended")ctx.resume().catch(function(){});
+    if(bgmTimer)return;
+    bgmStep=0;bgmNextAt=ctx.currentTime+0.08;
+    bgmTick();
+    bgmTimer=setInterval(bgmTick,120);
+  }
+  function stopBgm(){
+    if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null;}
+  }
+  /* ---- 操作/勝負音效 ---- */
+  var THROTTLE={click:70,key:50,tap:45,count:160,clap:160,dice:300,draw:300,
+    flip:200,vote:200,pop:150,turn:900,spin:1500,spinStop:600,join:600,
+    countdown:400,go:600,coin:300,submit:200};
+  function play(name,opt){
+    if(!sfxOn||!unlocked)return false;
+    var now=Date.now(),minGap=THROTTLE[name]||120;
+    if(lastPlay[name]&&now-lastPlay[name]<minGap)return false;
+    if(!ensureCtx())return false;
+    if(ctx.state==="suspended")ctx.resume().catch(function(){});
+    lastPlay[name]=now;
+    opt=opt||{};
+    switch(name){
+      case "click":tone(880,0,0.06,"triangle",0.05,sfxGain,660);break;
+      case "key":tone(1175,0,0.045,"sine",0.045);break;
+      case "tap":tone(1319,0,0.03,"sine",0.035);break;
+      case "pop":tone(523,0,0.09,"triangle",0.07,sfxGain,784);break;
+      case "count":tone(587+((opt.n||0)%13)*28,0,0.1,"triangle",0.08);break;
+      case "clap":noise(0,0.09,0.12,"bandpass",1800);noise(0.07,0.07,0.08,"bandpass",1500);break;
+      case "dice":
+        noise(0,0.07,0.1,"highpass",2000);noise(0.09,0.07,0.1,"highpass",2400);
+        noise(0.18,0.09,0.12,"highpass",1800);tone(196,0.2,0.1,"sine",0.07);break;
+      case "draw":case "flip":
+        noise(0,0.18,0.07,"bandpass",600,2400);tone(784,0.1,0.1,"triangle",0.05);break;
+      case "coin":
+        tone(1976,0,0.09,"sine",0.07);tone(2637,0.08,0.16,"sine",0.07);break;
+      case "spin":{
+        var t=0;
+        for(var i=0;i<26;i++){
+          tone(660+i*22,t,0.045,"square",0.022);
+          t+=0.045+Math.pow(i/26,2)*0.22;
+        }
+        break;}
+      case "spinStop":tone(1568,0,0.28,"sine",0.09);tone(2093,0.02,0.34,"sine",0.06);break;
+      case "vote":case "submit":tone(784,0,0.07,"triangle",0.06);tone(988,0.07,0.1,"triangle",0.06);break;
+      case "turn":tone(1319,0,0.12,"sine",0.07);tone(1760,0.11,0.18,"sine",0.07);break;
+      case "join":seq([72,76,79],"triangle",0.07,0.09,0.18);break;
+      case "correct":seq([72,76,79,84],"triangle",0.09,0.09,0.24);break;
+      case "wrong":
+        tone(392,0,0.16,"sawtooth",0.045,sfxGain,370);
+        tone(311,0.15,0.26,"sawtooth",0.045,sfxGain,294);break;
+      case "win":
+        seq([72,76,79,84],"triangle",0.1,0.11,0.26);
+        tone(mf(79),0.46,0.16,"triangle",0.09);tone(mf(84),0.6,0.42,"triangle",0.11);
+        noise(0.6,0.3,0.03,"highpass",4000);break;
+      case "lose":seq([67,64,60,55],"triangle",0.09,0.17,0.3);break;
+      case "result":seq([72,76,79],"triangle",0.08,0.1,0.24);break;
+      case "explode":
+        noise(0,0.7,0.24,"lowpass",900,60);
+        tone(130,0,0.65,"sine",0.2,sfxGain,38);break;
+      case "countdown":tone(880,0,0.09,"sine",0.07);break;
+      case "go":tone(1319,0,0.26,"triangle",0.1);break;
+      default:tone(880,0,0.06,"triangle",0.05);break;
+    }
+    return true;
+  }
+  function cancelCountdown(){
+    countTimers.forEach(function(t){clearTimeout(t);});
+    countTimers=[];
+  }
+  /* 結算倒數嗶聲：剩 3/2/1 秒各一聲，歸零一聲 go */
+  function countdownTo(localNextAt){
+    cancelCountdown();
+    if(!localNextAt)return;
+    [3000,2000,1000].forEach(function(ms){
+      var wait=localNextAt-ms-Date.now();
+      if(wait>0)countTimers.push(setTimeout(function(){play("countdown");},wait));
+    });
+    var wait0=localNextAt-Date.now();
+    if(wait0>0)countTimers.push(setTimeout(function(){play("go");},wait0));
+  }
+  function refreshToggles(){
+    if(typeof document==="undefined")return;
+    document.querySelectorAll(".sound-toggle").forEach(function(b){
+      var kind=b.getAttribute("data-sound");
+      var on=kind==="music"?musicOn:sfxOn;
+      b.textContent=(kind==="music"?"🎵 音樂":"🔊 音效")+(on?"開":"關");
+      b.setAttribute("aria-pressed",on?"true":"false");
+      b.classList.toggle("off",!on);
+    });
+  }
+  function setMusic(on){
+    musicOn=!!on;lsSet("party-sound-music",musicOn?"1":"0");
+    if(musicOn)startBgm();else stopBgm();
+    refreshToggles();
+    return musicOn;
+  }
+  function setSfx(on){
+    sfxOn=!!on;lsSet("party-sound-sfx",sfxOn?"1":"0");
+    refreshToggles();
+    if(sfxOn)play("click");
+    return sfxOn;
+  }
+  function unlock(){
+    if(unlocked){
+      if(ctx&&ctx.state==="suspended")ctx.resume().catch(function(){});
+      return;
+    }
+    unlocked=true;
+    if(ensureCtx()&&ctx.state==="suspended")ctx.resume().catch(function(){});
+    startBgm();
+  }
+  return {
+    play:play,unlock:unlock,refreshToggles:refreshToggles,
+    countdownTo:countdownTo,cancelCountdown:cancelCountdown,
+    setMusic:setMusic,setSfx:setSfx,
+    toggleMusic:function(){return setMusic(!musicOn);},
+    toggleSfx:function(){return setSfx(!sfxOn);},
+    toggle:function(kind){return kind==="music"?setMusic(!musicOn):setSfx(!sfxOn);},
+    isMusicOn:function(){return musicOn;},
+    isSfxOn:function(){return sfxOn;},
+    isUnlocked:function(){return unlocked;},
+    isBgmPlaying:function(){return !!bgmTimer;},
+    supported:supported,
+    theme:function(){return themeKey;},
+    setTheme:function(key){
+      var next=BGM_TRACKS[key]?key:"party";
+      if(next===themeKey)return;
+      themeKey=next;
+      if(bgmTimer){bgmStep=0;if(ctx)bgmNextAt=ctx.currentTime+0.08;}
+    }
+  };
+})();
+/* 首次互動才解鎖出聲（自動播放限制）；之後每次互動確保 context 沒被系統暫停 */
+["pointerdown","touchstart","keydown"].forEach(function(ev){
+  document.addEventListener(ev,function(){SFX.unlock();},true);
+});
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="visible"&&SFX.isUnlocked()&&SFX.isMusicOn())
+    SFX.setMusic(true);
+});
+/* 按鈕操作音效：全域委派，依按鈕種類給不同短音效（同一音效在 SFX.play 節流） */
+document.addEventListener("click",function(e){
+  var b=e.target&&e.target.closest?e.target.closest("button"):null;
+  if(!b||b.disabled)return;
+  if(b.classList.contains("sound-toggle")){SFX.toggle(b.getAttribute("data-sound"));return;}
+  var id=b.id||"";
+  if(id==="miniDiceRoll"){SFX.play("dice");return;}
+  if(id==="miniPokerOne"||id==="miniPokerFive"){SFX.play("draw");return;}
+  if(id==="miniCoinFlip"){SFX.play("coin");return;}
+  if(id==="miniLuckyDraw"){SFX.play("spin");return;}
+  if(id==="miniTapPad"||id==="tapPad"){SFX.play("tap");return;}
+  if(id==="spinBtn"){SFX.play("spin");return;}
+  if(b.hasAttribute("data-bombcount")||b.hasAttribute("data-pokercount")){SFX.play("count");return;}
+  if(b.hasAttribute("data-seven")){SFX.play(b.getAttribute("data-seven")==="clap"?"clap":"count");return;}
+  if(b.hasAttribute("data-quiz")||b.hasAttribute("data-either")
+     ||b.hasAttribute("data-ucvote")){SFX.play("vote");return;}
+  if(b.hasAttribute("data-key")){SFX.play("key");return;}
+  if(b.hasAttribute("data-minimem")){SFX.play("flip");return;}
+  if(b.hasAttribute("data-minirps"))return; /* 結果音效在 miniRps 內播 */
+  if(b.hasAttribute("data-rps")){SFX.play("pop");return;}
+  if(b.hasAttribute("data-pickq")||b.hasAttribute("data-swap")){SFX.play("draw");return;}
+  if(b.hasAttribute("data-resolve")){
+    SFX.play(b.getAttribute("data-resolve")==="done"?"correct":"wrong");return;
+  }
+  if(b.classList.contains("draw-btn")){
+    SFX.play(state&&(state.mode==="dice"||state.mode==="teamDice")?"dice":"draw");return;
+  }
+  if(b.classList.contains("cheersBtn")){SFX.play("coin");return;}
+  SFX.play("click");
+});
+/* 狀態變化音效：勝負結算、轉盤、答對答錯、喊數、輪到自己、倒數等。
+   只看公開 state 的前後差異，本機玩家輸贏播 win/lose，旁觀/電視播中立結算音。 */
+var sfxPrev=null;
+function sfxSummary(){
+  if(!state)return null;
+  var st=state;
+  function lastGuess(o){
+    var g=o&&o.guesses&&o.guesses.length?o.guesses[o.guesses.length-1]:null;
+    return g?g.pid+":"+(g.ok?"1":"0"):"";
+  }
+  return {
+    phase:st.phase,round:st.round,mode:st.mode,message:st.message||"",
+    players:st.players?st.players.length:0,
+    losers:(st.losers||[]).join(","),selected:(st.selectedIds||[]).join(","),
+    picks:Object.keys(st.picks||{}).length,
+    quizStage:st.quiz?st.quiz.stage:"",quizRound:st.quiz?st.quiz.round:0,
+    quizCorrect:st.quiz&&st.quiz.result?(st.quiz.result.correctIds||[]).join(","):"",
+    quizAnswered:st.quiz&&st.quiz.answers&&st.quiz.answers[myId]!==undefined,
+    eitherStage:st.either?st.either.stage:"",eitherRound:st.either?st.either.round:0,
+    descGuess:st.desc&&st.desc.guesses?st.desc.guesses.length:0,
+    descLast:lastGuess(st.desc),descSolved:st.desc?(st.desc.solvedBy||st.desc.revealed||""):"",
+    drawGuess:st.draw&&st.draw.guesses?st.draw.guesses.length:0,
+    drawLast:lastGuess(st.draw),drawSolved:st.draw?(st.draw.solvedBy||st.draw.revealed||""):"",
+    liarStage:st.liar?st.liar.stage:"",kingCmd:!!(st.king&&st.king.command),
+    avgStage:st.avg?st.avg.stage:"",avgRound:st.avg?st.avg.round:0,
+    ucStage:st.uc?st.uc.stage:"",ucAlive:st.uc?st.uc.alive.length:0,
+    ucDesc:st.uc?Object.keys(st.uc.descriptions||{}).length:0,
+    sevenN:st.seven?st.seven.n:0,
+    bombCur:(st.diceBomb?st.diceBomb.current:0)+(st.pokerBomb?st.pokerBomb.current:0),
+    bombStage:(st.diceBomb?st.diceBomb.stage:"")+(st.pokerBomb?st.pokerBomb.stage:""),
+    idiomWord:st.idiom?(st.idiom.word||""):"",
+    pwHist:st.pw?st.pw.history.length:0,
+    cards:Object.keys(st.cards||{}).length,
+    elimSpin:!!(st.elim&&st.elim.spinning),
+    elimAlive:st.elim?st.elim.alive.length:0,
+    nextAt:st.nextAt||0,
+    turn:typeof currentTurnId==="function"?currentTurnId():""
+  };
+}
+function sfxResultSound(cur){
+  var losers=cur.losers?cur.losers.split(","):[];
+  var selected=cur.selected?cur.selected.split(","):[];
+  var iAmLoser=losers.indexOf(myId)>=0;
+  var iAmIn=selected.indexOf(myId)>=0;
+  if(iAmLoser){
+    if(cur.message.indexOf("💥")>=0){
+      SFX.play("explode");
+      setTimeout(function(){SFX.play("lose");},420);
+    }else SFX.play("lose");
+  }else if(iAmIn&&losers.length)SFX.play("win");
+  else SFX.play("result");
+}
+function sfxOnRender(){
+  var cur=sfxSummary();
+  if(!cur){sfxPrev=null;return;}
+  var prev=sfxPrev;sfxPrev=cur;
+  if(!prev)return;
+  var phaseChanged=cur.phase!==prev.phase;
+  if(cur.players>prev.players)SFX.play("join");
+  /* 轉盤開始/停止 */
+  if(phaseChanged&&(cur.phase==="spinning"||cur.phase==="pickSpin"))SFX.play("spin");
+  if(cur.elimSpin&&!prev.elimSpin)SFX.play("spin");
+  if(prev.phase==="pickSpin"&&phaseChanged)SFX.play("spinStop");
+  if(prev.elimSpin&&!cur.elimSpin&&cur.phase==="elim")SFX.play("spinStop");
+  /* 結算：輸家名單新出現（或進入結算階段） */
+  var losersChanged=cur.losers!==prev.losers&&cur.losers!=="";
+  if(cur.phase==="battleResult"&&phaseChanged){
+    if(cur.message.indexOf("平手")>=0)SFX.play("result");else sfxResultSound(cur);
+  }else if(cur.phase==="partyResult"&&phaseChanged){
+    sfxResultSound(cur);
+  }else if(cur.phase==="choose"&&phaseChanged&&prev.phase==="spinning"){
+    SFX.play("spinStop");
+    setTimeout(function(){sfxResultSound(cur);},180);
+  }else if(losersChanged&&cur.nextAt
+      &&["quiz","either","describe","draw","king","liar","diceBomb","pokerBomb"].indexOf(cur.phase)>=0){
+    /* 各遊戲結算停留倒數時（quiz/either 另有答對答錯音效，下面處理） */
+    if(cur.phase!=="quiz"&&cur.phase!=="either")sfxResultSound(cur);
+  }
+  /* 答對/答錯 */
+  if(cur.phase==="quiz"&&cur.quizStage==="reveal"&&prev.quizStage!=="reveal"){
+    if(cur.quizCorrect.split(",").indexOf(myId)>=0)SFX.play("correct");
+    else if(cur.quizAnswered)SFX.play("wrong");
+    else SFX.play("result");
+  }
+  if(cur.phase==="either"&&cur.eitherStage==="reveal"&&prev.eitherStage!=="reveal"){
+    var eLosers=cur.losers?cur.losers.split(","):[];
+    var eSel=cur.selected?cur.selected.split(","):[];
+    if(eLosers.indexOf(myId)>=0)SFX.play("wrong");
+    else if(eSel.indexOf(myId)>=0&&eLosers.length)SFX.play("correct");
+    else if(eSel.indexOf(myId)>=0)SFX.play("wrong"); /* 平手全員喝 */
+    else SFX.play("result");
+  }
+  if(cur.descGuess>prev.descGuess&&!cur.descSolved)
+    SFX.play(cur.descLast.indexOf(myId+":")===0?"wrong":"vote");
+  if(cur.drawGuess>prev.drawGuess&&!cur.drawSolved)
+    SFX.play(cur.drawLast.indexOf(myId+":")===0?"wrong":"vote");
+  /* 決勝出招（別人擲骰/抽牌也聽得到；自己點擊的已被節流擋下重複） */
+  if(cur.phase==="battle"&&cur.picks>prev.picks){
+    if(cur.mode==="dice"||cur.mode==="teamDice")SFX.play("dice");
+    else if(cur.mode==="poker"||cur.mode==="color")SFX.play("draw");
+    else if(cur.mode==="reaction"||cur.mode==="teamReaction")SFX.play("go");
+    else SFX.play("pop");
+  }
+  /* 喊數/敲桌/接龍/猜密碼 */
+  if(cur.sevenN>prev.sevenN)
+    SFX.play(cur.message.indexOf("敲桌子")>=0?"clap":"count",{n:prev.sevenN});
+  if(cur.bombCur!==prev.bombCur&&cur.bombStage.indexOf("done")<0)
+    SFX.play("count",{n:cur.bombCur});
+  if(cur.idiomWord&&cur.idiomWord!==prev.idiomWord&&cur.phase==="idiom")
+    SFX.play("correct");
+  if(cur.pwHist>prev.pwHist&&cur.phase==="password")SFX.play("count",{n:cur.pwHist});
+  /* 臥底描述/投票/淘汰 */
+  if(cur.ucDesc>prev.ucDesc)SFX.play("vote");
+  if(cur.ucStage==="vote"&&prev.ucStage==="describe")SFX.play("turn");
+  if(cur.ucAlive<prev.ucAlive&&cur.phase==="undercover")SFX.play("pop");
+  if(cur.avgStage==="reveal"&&prev.avgStage!=="reveal"&&cur.phase==="avg")
+    sfxResultSound(cur);
+  /* 題目卡翻開 */
+  if(cur.phase==="card"&&phaseChanged)SFX.play("flip");
+  /* 輪到自己 */
+  if(cur.turn&&cur.turn===myId&&prev.turn!==myId
+     &&["battleResult","partyResult","lobby"].indexOf(cur.phase)<0)
+    SFX.play("turn");
+  /* 結算倒數嗶聲 */
+  if(cur.nextAt&&cur.nextAt!==prev.nextAt)
+    SFX.countdownTo(cur.nextAt-(typeof clockOffset!=="undefined"?clockOffset:0));
+  if(!cur.nextAt&&prev.nextAt)SFX.cancelCountdown();
+}
+
 var currentTheme="party", themeOverride="auto";
 function themeOf(key){return THEMES[key]||THEMES.party;}
 function applyTheme(key){
@@ -46,6 +477,7 @@ function applyTheme(key){
   if(fav)fav.href="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">'+t.emoji+"</text></svg>");
   if(typeof buildEmojiPick==="function")buildEmojiPick();
   if(typeof setParticles==="function")setParticles(t.particles);
+  SFX.setTheme(currentTheme);
 }
 function themeEvents(){
   var m=themeOf(state&&state.theme?state.theme:currentTheme).mascots;
@@ -332,7 +764,7 @@ function makePlayer(isHost){
           drinks:0,points:0,streak:0,online:true,isHost:!!isHost,isDemo:false};
 }
 function freshState(code,hostPlayer){
-  return {v:STATE_V,locked:false,roomCode:code,theme:currentTheme,phase:"lobby",round:1,players:[hostPlayer],
+  return {v:STATE_V,locked:false,spectatorCount:0,roomCode:code,theme:currentTheme,phase:"lobby",round:1,players:[hostPlayer],
     pickCount:3,customCount:4,mode:"rps",questionMode:"picker",gameType:"td",penaltyTd:true,pickSpin:null,pw:null,uc:null,partyResult:null,either:null,desc:null,king:null,seven:null,idiom:null,quiz:null,draw:null,elim:null,avg:null,liar:null,diceBomb:null,pokerBomb:null,
     selectedIds:[],picks:{},losers:[],prevLosers:[],choices:{},cards:{},pickQueue:[],
     teams:{},physicalTask:null,reactionDelay:3000,deck:[],event:null,pointsAwarded:false,
@@ -357,6 +789,8 @@ function genCode(){
 }
 function enterGame(){
   document.body.classList.add("in-room");
+  document.body.classList.remove("tv-mode");
+  $("tvView").hidden=true;
   $("entry").style.display="none";$("game").style.display="block";
   window.scrollTo(0,0);render();
 }
@@ -451,6 +885,7 @@ function restoreSnapshot(){
       hostPwSecret=0;hostUcWords={};hostUcSpies=[];hostEitherVotes={};
       hostDescWord="";hostKingNums={};hostQuizAnswer=-1;hostDrawWord="";
       hostAvgPicks={};hostLiarDice={};hostCustomQs=[];hostQQueue=[];hostPokerCards={};myPokerView={};
+      state.spectatorCount=0;
       var downgraded=downgradeRestoredState(state);
       state.players.forEach(function(p){
         if(p.id===myId||p.isHost){p.id=myId;p.isHost=true;p.online=true;
@@ -629,7 +1064,14 @@ function remapPlayerId(oldId,newId){
 function setupHostConn(conn){
   conns[conn.peer]=conn;
   conn.on("data",function(msg){
-    if(msg.type==="join"){
+    if(msg.type==="spectate"){
+      /* 電視觀戰：唯讀加入，不進 players、不佔名額，只收公開版 state */
+      connSpectator[conn.peer]=true;
+      state.spectatorCount=spectatorCount();
+      try{conn.send({type:"spectateState",state:publicStateForSpectator()});}catch(e){}
+      broadcast();render();
+      toast("📺 有電視加入觀戰（共 "+state.spectatorCount+" 台）");
+    }else if(msg.type==="join"){
       var p=sanitizePlayer(msg.player);
       if(!p||!p.id||!p.name){conn.send({type:"reject",reason:"加入資料有問題，請重新整理再試。"});return;}
       /* 同名檢查：房間裡已經有人用這個名字（在線上）就擋下 */
@@ -671,7 +1113,8 @@ function setupHostConn(conn){
       if(state.phase==="draw"&&state.draw&&state.draw.drawerId===p.id&&hostDrawWord){
         try{conn.send({type:"private",kind:"drawWord",word:hostDrawWord});}catch(e){}
       }
-      if(state.phase==="pokerBomb"&&state.pokerBomb&&state.pokerBomb.stage==="play"){
+      if(state.phase==="pokerBomb"&&state.pokerBomb&&state.pokerBomb.stage==="play"
+         &&state.selectedIds.indexOf(p.id)>=0){
         try{conn.send({type:"private",kind:"pokerView",view:pokerViewFor(p.id)});}catch(e){}
       }
       if(state.phase==="king"&&hostKingNums[p.id]){
@@ -686,7 +1129,12 @@ function setupHostConn(conn){
   });
   conn.on("close",function(){
     var pid=connPlayer[conn.peer];
-    delete conns[conn.peer];delete connPlayer[conn.peer];
+    var wasSpectator=!!connSpectator[conn.peer];
+    delete conns[conn.peer];delete connPlayer[conn.peer];delete connSpectator[conn.peer];
+    if(wasSpectator&&state){
+      state.spectatorCount=spectatorCount();
+      broadcast();render();
+    }
     var p=pid&&playerById(pid);
     if(p&&p.online){p.online=false;state.message=p.name+" 離線了。";
       advanceOffline(pid);broadcast();render();demoAuto();}
@@ -694,8 +1142,15 @@ function setupHostConn(conn){
 }
 function broadcast(){
   if(role!=="host"||demoMode)return;
+  state.spectatorCount=spectatorCount();
+  var pub=null;
   Object.keys(conns).forEach(function(k){
     try{
+      if(connSpectator[k]){
+        if(!pub){pub=publicStateForSpectator();pub.serverNow=Date.now();}
+        conns[k].send({type:"spectateState",state:pub});
+        return;
+      }
       /* 瘦身：頭像送過一次後只帶空字串，客人用本地快取還原 */
       var slim=JSON.parse(JSON.stringify(state));
       slim.serverNow=Date.now();
@@ -716,6 +1171,564 @@ function broadcastStroke(msg){
     try{conns[k].send(msg);}catch(e){}
   });
 }
+/* ============ 電視觀戰模式（Google TV / Samsung / LG 內建瀏覽器）============
+   觀戰者以唯讀身分加入：不進 players、不佔名額、不影響遊戲邏輯。
+   主持人只推送「公開版 state」：白名單逐欄挑選，私人資訊（撲克牌面、
+   臥底詞、國王號碼、吹牛骰子、終極密碼、搶答答案、未結算的出招/投票）
+   一律不進觀戰 state，電視是公開螢幕，絕不曝光秘密。
+   轉盤類的預定結果（spinning 被抽中者、pickSpin 隨機挑中者、elim 被淘汰者）
+   在主持人 state 裡是先算好的，公開版也要藏到揭曉為止，避免劇透。 */
+var connSpectator={}; /* host 端：peerId -> true */
+function spectatorCount(){
+  return Object.keys(connSpectator).length;
+}
+function publicPlayer(p){
+  return {id:p.id,name:p.name,emoji:p.emoji,avatar:"",color:p.color,
+    drinks:p.drinks||0,points:p.points||0,streak:p.streak||0,
+    online:!!p.online,isHost:!!p.isHost,isDemo:!!p.isDemo};
+}
+function pickFields(obj,fields){
+  if(!obj)return null;
+  var out={};
+  fields.forEach(function(f){
+    if(obj[f]!==undefined)out[f]=JSON.parse(JSON.stringify(obj[f]));
+  });
+  return out;
+}
+function publicStateForSpectator(st){
+  st=st||state;
+  if(!st)return null;
+  var pub={
+    v:st.v,roomCode:st.roomCode,theme:st.theme,phase:st.phase,round:st.round,
+    gameType:st.gameType,mode:st.mode,penaltyTd:st.penaltyTd,
+    questionMode:st.questionMode,pickCount:st.pickCount,customCount:st.customCount,
+    message:st.message||"",battleRound:st.battleRound,tie:!!st.tie,
+    nextAt:st.nextAt||0,nextLabel:st.nextLabel||"",
+    spectatorCount:typeof spectatorCount==="function"?spectatorCount():0,
+    players:(st.players||[]).map(publicPlayer),
+    selectedIds:(st.selectedIds||[]).slice(),
+    losers:(st.losers||[]).slice(),prevLosers:(st.prevLosers||[]).slice(),
+    teams:JSON.parse(JSON.stringify(st.teams||{})),
+    pickQueue:(st.pickQueue||[]).slice(),
+    choices:{},cards:{},
+    physicalTask:st.physicalTask?{emoji:st.physicalTask.emoji,text:st.physicalTask.text}:null,
+    event:st.event?{text:st.event.text}:null,
+    partyResult:st.partyResult?pickFields(st.partyResult,["title","lines","loserIds"]):null,
+    pickSpin:null,pw:null,uc:null,either:null,desc:null,king:null,seven:null,
+    idiom:null,quiz:null,draw:null,elim:null,avg:null,liar:null,
+    diceBomb:null,pokerBomb:null,
+    /* 結算前出招保密：只有 battleResult 才公開 picks */
+    picks:st.phase==="battleResult"?JSON.parse(JSON.stringify(st.picks||{})):{}
+  };
+  Object.keys(st.choices||{}).forEach(function(id){
+    pub.choices[id]={type:st.choices[id].type};
+  });
+  Object.keys(st.cards||{}).forEach(function(id){
+    pub.cards[id]=pickFields(st.cards[id],
+      ["type","level","text","penalty","points","pickedBy","custom","resolved"]);
+  });
+  /* 轉盤劇透防護：揭曉前不公開被抽中/被挑中/被淘汰者 */
+  if(st.phase==="spinning")pub.selectedIds=[];
+  if(st.pickSpin){
+    pub.pickSpin={gameType:st.pickSpin.gameType,
+      designated:(st.pickSpin.designated||[]).slice(),
+      chosenCount:(st.pickSpin.chosen||[]).length};
+    pub.selectedIds=(st.pickSpin.designated||[]).slice();
+  }
+  if(st.pw)pub.pw=pickFields(st.pw,["low","high","order","turn","history"]);
+  if(st.uc){
+    pub.uc=pickFields(st.uc,["stage","round","alive","order","descIdx",
+      "descriptions","candidates","revealed","spyCount"]);
+    pub.uc.voteCount=Object.keys(st.uc.votes||{}).length;
+    /* 臥底詞只有全場結束（partyResult）才公開 */
+    var ucDone=st.phase==="partyResult";
+    pub.uc.civWord=ucDone?st.uc.civWord:null;
+    pub.uc.spyWord=ucDone?st.uc.spyWord:null;
+  }
+  if(st.either){
+    pub.either=pickFields(st.either,["q","stage","total","round","authorId",
+      "submittedIds","submitCount","votedIds"]);
+    pub.either.result=st.either.stage==="reveal"
+      ?JSON.parse(JSON.stringify(st.either.result||null)):null;
+  }
+  if(st.desc){
+    pub.desc=pickFields(st.desc,["order","idx","describerId","guesses","solvedBy","endsAt"]);
+    pub.desc.revealed=(st.desc.solvedBy||st.desc.revealed)?st.desc.revealed:null;
+  }
+  if(st.king){
+    pub.king=pickFields(st.king,["kingId","maxNum","command","targetNum","drinks"]);
+    /* 號碼對照只有國王下令後才公開 */
+    pub.king.reveal=st.king.command
+      ?JSON.parse(JSON.stringify(st.king.reveal||null)):null;
+  }
+  if(st.seven)pub.seven=pickFields(st.seven,["n","base","order","turn"]);
+  if(st.idiom)pub.idiom=pickFields(st.idiom,["order","turn","word","history","endsAt"]);
+  if(st.quiz){
+    pub.quiz=pickFields(st.quiz,["round","total","stage","authorId","q","opts",
+      "submittedIds","submitCount"]);
+    pub.quiz.answerCount=Object.keys(st.quiz.answers||{}).length;
+    /* 答案與個人作答只有揭曉後才公開 */
+    pub.quiz.answers=st.quiz.stage==="reveal"
+      ?JSON.parse(JSON.stringify(st.quiz.answers||{})):{};
+    pub.quiz.result=st.quiz.stage==="reveal"
+      ?JSON.parse(JSON.stringify(st.quiz.result||null)):null;
+  }
+  if(st.draw){
+    pub.draw=pickFields(st.draw,["order","idx","drawerId","strokes","guesses","solvedBy","endsAt"]);
+    pub.draw.revealed=(st.draw.solvedBy||st.draw.revealed)?st.draw.revealed:null;
+  }
+  if(st.elim){
+    pub.elim=pickFields(st.elim,["alive","outOrder","spinning","lastOut"]);
+    if(st.elim.spinning){
+      pub.elim.lastOut=null;
+      pub.selectedIds=(st.elim.alive||[]).slice();
+    }
+  }
+  if(st.avg){
+    pub.avg=pickFields(st.avg,["alive","outOrder","stage","round","pickedIds"]);
+    pub.avg.result=st.avg.stage==="reveal"
+      ?JSON.parse(JSON.stringify(st.avg.result||null)):null;
+  }
+  if(st.liar){
+    pub.liar=pickFields(st.liar,["alive","diceCount","wild","order","turn","bid","stage","round"]);
+    /* 骰子只有開牌後才公開 */
+    pub.liar.revealed=st.liar.stage==="reveal"
+      ?JSON.parse(JSON.stringify(st.liar.revealed||null)):null;
+    pub.liar.lastResult=st.liar.stage==="reveal"
+      ?JSON.parse(JSON.stringify(st.liar.lastResult||null)):null;
+  }
+  if(st.diceBomb)
+    pub.diceBomb=pickFields(st.diceBomb,
+      ["stage","order","turn","current","dice","target","diceCount","round","loserId","lastCall"]);
+  if(st.pokerBomb){
+    pub.pokerBomb=pickFields(st.pokerBomb,
+      ["stage","order","turn","current","cycle","round","loserId","lastCall"]);
+    /* 只公開輸家的牌（結算後），其他人的牌面永遠不進觀戰 state */
+    pub.pokerBomb.revealed=st.pokerBomb.stage==="done"
+      ?JSON.parse(JSON.stringify(st.pokerBomb.revealed||null)):null;
+  }
+  return pub;
+}
+/* 目前輪到誰（玩家端音效與電視大螢幕共用；只讀公開欄位） */
+function currentTurnId(){
+  if(!state)return "";
+  var st=state;
+  try{
+    if(st.phase==="password"&&st.pw)return pwCurrentId()||"";
+    if(st.phase==="undercover"&&st.uc&&st.uc.stage==="describe")
+      return ucCurrentDescId()||"";
+    if(st.phase==="describe"&&st.desc)return st.desc.describerId||"";
+    if(st.phase==="draw"&&st.draw)return st.draw.drawerId||"";
+    if(st.phase==="king"&&st.king&&!st.king.command)return st.king.kingId||"";
+    if(st.phase==="seven"&&st.seven)return sevenCurrentId()||"";
+    if(st.phase==="idiom"&&st.idiom)return idiomCurrentId()||"";
+    if(st.phase==="liar"&&st.liar&&st.liar.stage==="bid")return liarCurrentId()||"";
+    if(st.phase==="diceBomb"&&st.diceBomb&&st.diceBomb.stage==="play")
+      return diceBombCurrentId()||"";
+    if(st.phase==="pokerBomb"&&st.pokerBomb&&st.pokerBomb.stage==="play")
+      return pokerBombCurrentId()||"";
+    if(st.phase==="pickQuestion"&&st.pickQueue.length)return st.pickQueue[0];
+  }catch(e){}
+  return "";
+}
+var PHASE_LABELS={lobby:"大廳等待",spinning:"轉盤抽人",pickSpin:"轉盤挑參加者",
+  battle:"決勝對決",battleResult:"結算",choose:"輸家選真心話／大冒險",
+  pickQuestion:"出題官挑題",card:"懲罰題目卡",partyResult:"結算",
+  password:"終極密碼",undercover:"誰是臥底",either:"二選一默契考驗",
+  describe:"你說我猜",king:"國王遊戲",seven:"逢數過",idiom:"成語接龍",
+  quiz:"冷知識搶答",draw:"你畫我猜",elim:"命運淘汰賽",avg:"平均數淘汰賽",
+  liar:"吹牛大王",diceBomb:"擲骰子數字炸彈",pokerBomb:"撲克牌數字炸彈"};
+function tvGameLabel(){
+  if(!state)return "";
+  if(state.phase==="battle"||state.phase==="battleResult"){
+    var m=typeof MODES!=="undefined"&&MODES[state.mode];
+    if(m)return m.emoji+" "+m.label;
+  }
+  var g=GAME_TYPES[state.gameType];
+  return g?g.emoji+" "+g.label:"派對遊戲";
+}
+function tvName(id){
+  var p=playerById(id);
+  return p?esc(p.emoji)+" "+esc(p.name):"";
+}
+function tvNames(ids){
+  return (ids||[]).map(tvName).filter(Boolean).join("、");
+}
+function tvDetailHtml(){
+  var st=state,html="";
+  function row(id,right,cls){
+    var p=playerById(id);if(!p)return "";
+    var team=st.teams&&st.teams[id]
+      ?' <span class="team-tag '+st.teams[id]+'">'+(st.teams[id]==="red"?"紅隊":"藍隊")+"</span>":"";
+    return '<div class="tv-row '+(cls||"")+'"><span class="tv-row-name">'
+      +esc(p.emoji)+" "+esc(p.name)+team+'</span><span class="tv-row-res">'
+      +(right||"")+"</span></div>";
+  }
+  if(st.phase==="lobby"){
+    html+='<div class="tv-big">等主持人開始 🎡</div>'
+      +'<p class="tv-hint">房間碼 <b>'+esc(st.roomCode)+"</b>，用手機輸入房間碼加入；"
+      +"電視只觀戰，不佔玩家名額。</p>"
+      +(st.spectatorCount?'<p class="tv-hint">📺 目前 '+st.spectatorCount+" 台電視觀戰中</p>":"");
+  }else if(st.phase==="spinning"||st.phase==="pickSpin"){
+    html+='<div class="tv-big">🎡 轉盤轉動中…</div>';
+    if(st.pickSpin){
+      html+='<p class="tv-hint">隨機挑 '+st.pickSpin.chosenCount+" 人上場"
+        +(st.pickSpin.designated.length
+          ?"，指定必參加："+tvNames(st.pickSpin.designated):"")+"</p>";
+    }
+  }else if(st.phase==="battle"||st.phase==="battleResult"){
+    var reveal=st.phase==="battleResult";
+    html+=st.selectedIds.map(function(id){
+      var right;
+      if(st.mode==="physical")
+        right=reveal?(st.losers.indexOf(id)>=0?"💀 輸家":"✅ 過關"):"現場對決中…";
+      else if(reveal)right=pickResultHtml(id,true)
+        +(st.losers.indexOf(id)>=0?" 💀":"");
+      else right=st.picks&&st.picks[id]!==undefined?"已出招 🔒":"出招中…";
+      /* battle 階段公開 state 的 picks 為空，改用 message 外的等待狀態：
+         觀戰者看不到誰已出招（避免電視洩漏），只顯示出戰名單 */
+      if(!reveal&&st.mode!=="physical")right="出招中…";
+      return row(id,right,reveal&&st.losers.indexOf(id)>=0?"loser":"");
+    }).join("");
+    if(st.physicalTask)
+      html+='<p class="tv-hint">'+esc(st.physicalTask.emoji)+" "
+        +esc(st.physicalTask.text)+"</p>";
+  }else if(st.phase==="choose"||st.phase==="pickQuestion"){
+    html+=st.losers.map(function(id){
+      var ch=st.choices[id];
+      return row(id,ch?(ch.type==="truth"?"💬 真心話":"🔥 大冒險"):"選擇中…","loser");
+    }).join("");
+  }else if(st.phase==="card"){
+    html+=st.losers.map(function(id){
+      var c=st.cards[id];if(!c)return "";
+      return '<div class="tv-card"><div class="tv-card-who">'+tvName(id)+" "
+        +(c.type==="truth"?"💬 真心話":"🔥 大冒險")+" "+levelBadge(c.level)
+        +'</div><div class="tv-card-text">'+esc(c.text)+"</div>"
+        +'<div class="tv-hint">'
+        +(c.resolved?(c.resolved==="done"?"✅ 完成挑戰":"🍺 已罰酒")
+          :"不敢罰酒 "+c.penalty+" 🍺，完成 +"+c.points+" ⭐")
+        +"</div></div>";
+    }).join("");
+  }else if(st.phase==="password"&&st.pw){
+    html+='<div class="tv-big">'+st.pw.low+" ~ "+st.pw.high+"</div>"
+      +st.pw.history.slice().reverse().slice(0,6).map(function(h){
+        return row(h.pid,"猜 "+h.guess+" "
+          +(h.result==="boom"?"💥 爆炸":h.result==="low"?"⬆️ 太小":"⬇️ 太大"));
+      }).join("");
+  }else if(st.phase==="undercover"&&st.uc){
+    var uc=st.uc;
+    html+=uc.alive.map(function(id){
+      var desc=uc.descriptions&&uc.descriptions[id];
+      return row(id,desc?"「"+esc(desc)+"」"
+        :(uc.stage==="vote"?"投票中 🗳️":"描述中…"));
+    }).join("");
+    if(uc.stage==="vote")
+      html+='<p class="tv-hint">已投票 '+(uc.voteCount||0)+"／"+uc.alive.length+" 人</p>";
+    var outIds=Object.keys(uc.revealed||{});
+    if(outIds.length)
+      html+='<p class="tv-hint">已淘汰：'+outIds.map(function(id){
+        return tvName(id)+"（"+(uc.revealed[id]==="spy"?"🕵️ 臥底":"👤 平民")+"）";
+      }).join("、")+"</p>";
+  }else if(st.phase==="either"&&st.either){
+    var e=st.either;
+    if(e.stage==="submit"){
+      html+='<div class="tv-big">✍️ 玩家出題中</div><p class="tv-hint">已投稿 '
+        +(e.submitCount||0)+" 題，目標 "+e.total+" 題</p>";
+    }else if(e.q){
+      html+='<div class="tv-versus"><div class="tv-vs-opt">'+esc(e.q[0])
+        +'</div><div class="tv-vs-mid">VS</div><div class="tv-vs-opt">'
+        +esc(e.q[1])+"</div></div>";
+      if(e.stage==="reveal"&&e.result){
+        html+='<p class="tv-hint">選「'+esc(e.q[0])+"」："+tvNames(e.result.aIds)
+          +"<br>選「"+esc(e.q[1])+"」："+tvNames(e.result.bIds)+"</p>";
+      }else{
+        html+='<p class="tv-hint">選邊中…（'+(e.votedIds?e.votedIds.length:0)
+          +"／"+st.selectedIds.length+" 人）少數派喝 🍺</p>";
+      }
+    }
+  }else if(st.phase==="describe"&&st.desc){
+    var d=st.desc;
+    html+='<div class="tv-big">🗣️ '+tvName(d.describerId)+" 描述中</div>"
+      +(d.revealed?'<p class="tv-hint">答案是「'+esc(d.revealed)+"」</p>"
+        :'<p class="tv-hint">答案保密中，猜中揭曉 🤫</p>')
+      +(d.guesses||[]).slice().reverse().slice(0,6).map(function(g){
+        return row(g.pid,"猜「"+esc(g.text)+"」"+(g.ok?" ✅":""));
+      }).join("");
+  }else if(st.phase==="king"&&st.king){
+    var k=st.king;
+    html+='<div class="tv-big">👑 國王是 '+tvName(k.kingId)+"</div>";
+    if(k.command){
+      html+='<p class="tv-hint">命令：「'+esc(k.command)+"」指定 "+k.targetNum
+        +" 號，罰酒 "+k.drinks+" 🍺</p>";
+      if(k.reveal)
+        html+=Object.keys(k.reveal).map(function(id){
+          return row(id,k.reveal[id]+" 號",
+            k.reveal[id]===k.targetNum?"loser":"");
+        }).join("");
+    }else html+='<p class="tv-hint">其他人號碼保密中，等國王下令 🤫</p>';
+  }else if(st.phase==="seven"&&st.seven){
+    html+='<div class="tv-big">'+st.seven.n+"</div>"
+      +'<p class="tv-hint">逢 '+st.seven.base+" 過：倍數或含 "+st.seven.base
+      +" 要敲桌子，不能唸出來 🧮</p>";
+  }else if(st.phase==="idiom"&&st.idiom){
+    html+='<div class="tv-big">🐉 '+esc(st.idiom.word||"")+"</div>"
+      +'<p class="tv-hint">接「'+esc((st.idiom.word||"").slice(-1))
+      +"」開頭的成語，30 秒內接上</p>"
+      +(st.idiom.history&&st.idiom.history.length>1
+        ?'<p class="tv-hint">'+st.idiom.history.slice(-6).map(esc).join(" → ")+"</p>":"");
+  }else if(st.phase==="quiz"&&st.quiz){
+    var qz=st.quiz;
+    if(qz.stage==="submit"){
+      html+='<div class="tv-big">✍️ 玩家出題中</div><p class="tv-hint">已投稿 '
+        +(qz.submitCount||0)+" 題，目標 "+qz.total+" 題</p>";
+    }else{
+      html+='<div class="tv-question">🧠 '+esc(qz.q||"")+"</div>"
+        +(qz.opts||[]).map(function(o,i){
+          var isAns=qz.stage==="reveal"&&qz.result&&qz.result.answer===i;
+          return '<div class="tv-opt'+(isAns?" ans":"")+'">'
+            +["A","B","C","D"][i]+". "+esc(o)+(isAns?" ✅":"")+"</div>";
+        }).join("");
+      if(qz.stage==="reveal"&&qz.result){
+        html+='<p class="tv-hint">答對：'+tvNames(qz.result.correctIds)+"</p>";
+      }else{
+        html+='<p class="tv-hint">搶答中…（'+(qz.answerCount||0)+" 人已作答）答案保密中 🤫</p>";
+      }
+    }
+  }else if(st.phase==="draw"&&st.draw){
+    var dr=st.draw;
+    html+='<div class="tv-big">🎨 '+tvName(dr.drawerId)+" 畫圖中</div>"
+      +'<canvas id="tvDrawCanvas" width="300" height="300" aria-label="你畫我猜畫布"></canvas>'
+      +(dr.revealed?'<p class="tv-hint">答案是「'+esc(dr.revealed)+"」</p>"
+        :'<p class="tv-hint">答案保密中，猜中揭曉 🤫</p>')
+      +(dr.guesses||[]).slice().reverse().slice(0,5).map(function(g){
+        return row(g.pid,"猜「"+esc(g.text)+"」"+(g.ok?" ✅":""));
+      }).join("");
+  }else if(st.phase==="elim"&&st.elim){
+    html+='<div class="tv-big">🎡 '+(st.elim.spinning?"轉盤轉動中…":"命運淘汰賽")+"</div>"
+      +'<p class="tv-hint">還活著：'+tvNames(st.elim.alive)+"</p>"
+      +(st.elim.outOrder.length
+        ?'<p class="tv-hint">淘汰順序：'+tvNames(st.elim.outOrder)+"</p>":"");
+  }else if(st.phase==="avg"&&st.avg){
+    var av=st.avg;
+    if(av.stage==="reveal"&&av.result){
+      html+='<div class="tv-big">🎯 目標 '+av.result.target+"</div>"
+        +Object.keys(av.result.picks||{}).map(function(id){
+          return row(id,"選 "+av.result.picks[id],
+            av.result.outs.indexOf(id)>=0?"loser":"");
+        }).join("");
+    }else{
+      html+='<div class="tv-big">🎯 秘密選數字中</div><p class="tv-hint">已選 '
+        +(av.pickedIds?av.pickedIds.length:0)+"／"+av.alive.length
+        +" 人，離平均×0.8 最遠淘汰</p>";
+    }
+  }else if(st.phase==="liar"&&st.liar){
+    var li=st.liar;
+    html+='<div class="tv-big">🎲 '
+      +(li.bid?tvName(li.bid.pid)+" 喊：至少 "+li.bid.qty+" 顆 "+li.bid.face
+        :"等第一個人喊價")+"</div>"
+      +'<p class="tv-hint">每人骰子保密中'+(li.wild?"，1 是萬用牌":"")
+      +"，開牌才揭曉 🤫</p>";
+    if(li.stage==="reveal"&&li.revealed){
+      html+=Object.keys(li.revealed).map(function(id){
+        return '<div class="tv-row"><span class="tv-row-name">'+tvName(id)
+          +'</span><span class="tv-row-res">'
+          +li.revealed[id].map(function(d){return diceHTML(d,"die-sm");}).join("")
+          +"</span></div>";
+      }).join("");
+    }
+  }else if(st.phase==="diceBomb"&&st.diceBomb){
+    var db=st.diceBomb;
+    html+='<div class="tv-big">'+db.current+" ／ 💣 "+db.target+"</div>"
+      +'<div class="bomb-dice">'
+      +db.dice.map(function(d){return diceHTML(d,"die-md");}).join("")+"</div>"
+      +db.order.map(function(id){
+        return row(id,db.stage==="done"&&id===db.loserId?"💥 爆炸":"",
+          db.stage==="done"&&id===db.loserId?"loser":"");
+      }).join("");
+  }else if(st.phase==="pokerBomb"&&st.pokerBomb){
+    var pb=st.pokerBomb;
+    html+='<div class="tv-big">'+pb.current+"</div>"
+      +'<p class="tv-hint">第 '+pb.cycle+" 圈 · 每人的牌面保密中，喊中自己點數就爆炸 💥</p>"
+      +pb.order.map(function(id){
+        var face="🂠 牌面保密";
+        if(pb.stage==="done"&&id===pb.loserId&&pb.revealed&&pb.revealed[id])
+          face=pokerCardLabel(pb.revealed[id])+"（"+pb.revealed[id].rank+" 點）💥";
+        else if(pb.stage==="done")face="🂠 維持手牌（不公開）";
+        return row(id,face,pb.stage==="done"&&id===pb.loserId?"loser":"");
+      }).join("");
+  }else if(st.phase==="partyResult"&&st.partyResult){
+    html+='<div class="tv-big">'+esc(st.partyResult.title)+"</div>"
+      +st.partyResult.lines.map(function(l){
+        return '<p class="tv-hint">'+esc(l)+"</p>";
+      }).join("");
+  }
+  if(st.event&&st.phase!=="lobby")
+    html+='<p class="tv-hint">'+esc(st.event.text)+"</p>";
+  return html;
+}
+function paintTvDraw(){
+  var cvs=$("tvDrawCanvas");
+  if(!cvs||!state||!state.draw)return;
+  var c=cvs.getContext("2d");
+  c.fillStyle="#fff8ea";c.fillRect(0,0,300,300);
+  c.lineWidth=4;c.lineCap="round";c.lineJoin="round";c.strokeStyle="#222";
+  (state.draw.strokes||[]).forEach(function(pts){
+    if(!pts.length)return;
+    c.beginPath();c.moveTo(pts[0][0],pts[0][1]);
+    pts.forEach(function(pt){c.lineTo(pt[0],pt[1]);});
+    c.stroke();
+  });
+}
+var tvStatusMsg="";
+function renderTv(){
+  var box=$("tvContent");
+  if(!box)return;
+  if(!state){
+    box.innerHTML='<div class="tv-center"><div class="tv-big">📺 電視觀戰</div>'
+      +'<p class="tv-hint">'+esc(tvStatusMsg||"連線中…")+"</p></div>";
+    return;
+  }
+  var st=state,turnId=currentTurnId();
+  var sorted=st.players.slice().sort(function(a,b){
+    return b.drinks-a.drinks||(b.points||0)-(a.points||0);
+  });
+  var recentLosers=st.losers.length?st.losers:(st.prevLosers||[]);
+  var countdown="";
+  if(st.nextAt){
+    var remain=Math.max(0,Math.ceil((st.nextAt-(Date.now()+clockOffset))/1000));
+    countdown='<div class="tv-countdown">⏳ <span class="countdown" data-ends-at="'
+      +st.nextAt+'">'+remain+"</span> 秒後自動"+esc(st.nextLabel||"下一輪")+"</div>";
+  }
+  box.innerHTML=
+    '<div class="tv-head"><div class="tv-title">'+esc(tvGameLabel())+"</div>"
+    +'<div class="tv-meta">房間碼 <b>'+esc(st.roomCode)+"</b> · 第 "+st.round+" 輪 · "
+    +esc(themeOf(st.theme||currentTheme).emoji+" "+themeOf(st.theme||currentTheme).label)
+    +(st.spectatorCount?" · 📺 "+st.spectatorCount+" 台觀戰":"")
+    +"</div></div>"
+    +(tvStatusMsg?'<div class="tv-banner">'+esc(tvStatusMsg)+"</div>":"")
+    +'<div class="tv-grid"><div class="tv-main">'
+    +'<div class="tv-phase">'+esc(PHASE_LABELS[st.phase]||st.phase)+"</div>"
+    +'<div class="tv-message">'+esc(st.message||"")+"</div>"
+    +(turnId?'<div class="tv-turn">👉 輪到 '+tvName(turnId)+"</div>":"")
+    +'<div class="tv-detail">'+tvDetailHtml()+"</div>"
+    +countdown
+    +(recentLosers.length
+      ?'<div class="tv-losers">💀 '+(st.losers.length?"本輪輸家":"最近輸家")+"："
+        +tvNames(recentLosers)+"</div>":"")
+    +'</div><div class="tv-side"><div class="tv-side-title">👥 玩家與罰酒排行</div>'
+    +sorted.map(function(p,i){
+      var inGame=st.selectedIds.indexOf(p.id)>=0;
+      var isLoser=st.losers.indexOf(p.id)>=0;
+      return '<div class="tv-player'+(p.id===turnId?" turn":"")
+        +(isLoser?" loser":"")+(p.online?"":" off")+'">'
+        +'<span class="tv-rank">'+(i===0&&p.drinks>0?"👑":(i+1))+"</span>"
+        +'<span class="tv-pname">'+esc(p.emoji)+" "+esc(p.name)
+        +(p.isHost?" 👑":"")+(inGame?" ·出戰中":"")
+        +(p.id===turnId?" 👉":"")+(isLoser?" 💀":"")
+        +(p.online?"":"（離線）")+"</span>"
+        +'<span class="tv-score">'+p.drinks+" 🍺<br>"+(p.points||0)+" ⭐</span></div>";
+    }).join("")
+    +"</div></div>";
+  paintTvDraw();
+}
+/* ---- 觀戰連線（唯讀；斷線自動重連） ---- */
+var tvCode="",tvTries=0,tvAttempt=0,tvConnected=false,tvIntentional=false,tvRetryTimer=null;
+function showTvScreen(msg){
+  document.body.classList.add("tv-mode");
+  document.body.classList.remove("in-room");
+  $("entry").style.display="none";$("game").style.display="none";
+  $("tvView").hidden=false;
+  tvStatusMsg=msg||"";
+  renderTv();
+  SFX.refreshToggles();
+}
+function tvFail(msg){
+  tvConnected=false;
+  tvStatusMsg=msg;
+  var retry=$("tvRetryBtn");if(retry)retry.hidden=false;
+  renderTv();
+}
+function joinSpectator(code,isRetry){
+  code=String(code||"").trim();
+  if(!/^\d{6}$/.test(code)){showErr("房間碼是 6 位數字，跟主持人確認一下喔。");return;}
+  if(typeof Peer==="undefined"){
+    showTvScreen("連線元件載入失敗，請檢查網路後重新整理 📺");
+    tvFail("連線元件載入失敗，請檢查網路後重新整理 📺");
+    return;
+  }
+  tvCode=code;tvIntentional=false;
+  if(!isRetry)tvTries=0;
+  var attempt=++tvAttempt;
+  role="spectator";demoMode=false;
+  var retryBtn=$("tvRetryBtn");if(retryBtn)retryBtn.hidden=true;
+  showTvScreen(isRetry
+    ?"連線中斷，自動重連中…（第 "+tvTries+" 次）📺"
+    :"連線到房間 "+code+" 中…📺");
+  try{if(peer)peer.destroy();}catch(e){}
+  peer=new Peer({debug:0});watchPeerDisconnect(peer);
+  var gotState=false;
+  var timer=setTimeout(function(){
+    if(attempt!==tvAttempt||gotState)return;
+    tvAttempt++;
+    try{if(peer)peer.destroy();}catch(e){}
+    tvFail("連不上這個房間：確認房間碼沒打錯、主持人還在遊戲裡（主持人也要是最新版），再按「重新連線」試一次 📺");
+  },14000);
+  peer.on("open",function(){
+    if(attempt!==tvAttempt)return;
+    hostConn=peer.connect(PEER_PREFIX+code,{reliable:true});
+    hostConn.on("open",function(){
+      if(attempt===tvAttempt)hostConn.send({type:"spectate"});
+    });
+    hostConn.on("data",function(msg){
+      if(attempt!==tvAttempt)return;
+      if(msg.type==="spectateState"&&msg.state){
+        gotState=true;clearTimeout(timer);
+        tvConnected=true;tvTries=0;tvStatusMsg="";
+        state=msg.state;
+        if(state.serverNow)clockOffset=state.serverNow-Date.now();
+        if(state.theme&&state.theme!==currentTheme)applyTheme(state.theme);
+        render();
+      }else if(msg.type==="stroke"&&state&&state.draw){
+        if(msg.clear)state.draw.strokes=[];
+        else if(Array.isArray(msg.points))state.draw.strokes.push(msg.points);
+        paintTvDraw();
+      }else if(msg.type==="reject"){
+        clearTimeout(timer);
+        tvFail(msg.reason||"觀戰加入失敗，請再試一次 📺");
+      }
+    });
+    hostConn.on("close",function(){
+      if(attempt!==tvAttempt||tvIntentional)return;
+      clearTimeout(timer);
+      if(gotState&&tvTries<12){
+        tvTries++;
+        tvConnected=false;
+        tvStatusMsg="跟主持人的連線中斷，自動重連中…（第 "+tvTries+" 次）📺";
+        renderTv();
+        clearTimeout(tvRetryTimer);
+        tvRetryTimer=setTimeout(function(){
+          if(!tvIntentional)joinSpectator(tvCode,true);
+        },Math.min(2500*tvTries,10000));
+      }else if(gotState){
+        tvFail("跟主持人的連線中斷了，房間可能已經結束。主持人重新開房後，按「重新連線」或回入口輸入新房間碼 📺");
+      }
+    });
+  });
+  peer.on("error",function(err){
+    if(attempt!==tvAttempt||gotState)return;
+    if(err.type==="peer-unavailable"){
+      clearTimeout(timer);tvAttempt++;
+      tvFail("找不到這個房間碼，確認主持人已開房間、房間碼沒打錯 📺");
+    }
+  });
+}
+function leaveSpectator(){
+  tvIntentional=true;tvAttempt++;tvConnected=false;
+  clearTimeout(tvRetryTimer);
+  try{if(peer)peer.destroy();}catch(e){}
+  leaveToEntry();
+}
+
 function paintDrawCanvas(){
   var dcv=$("drawCanvas");
   if(!dcv||!state||!state.draw)return;
@@ -788,9 +1801,12 @@ $("copyCodeBtn").onclick=function(){
   }else toast("房間碼是 "+code);
 };
 function leaveToEntry(){
-  peer=null;hostConn=null;conns={};connPlayer={};state=null;role=null;demoMode=false;
-  wheelSig="";lastSpinNonce=0;
+  peer=null;hostConn=null;conns={};connPlayer={};connSpectator={};
+  state=null;role=null;demoMode=false;tvConnected=false;tvStatusMsg="";
+  wheelSig="";lastSpinNonce=0;sfxPrev=null;SFX.cancelCountdown();
   document.body.classList.remove("in-room");
+  document.body.classList.remove("tv-mode");
+  $("tvView").hidden=true;
   $("modalBackdrop").classList.remove("show");
   $("qrPanel").classList.remove("show");
   $("qrBtn").setAttribute("aria-expanded","false");
@@ -1377,6 +2393,8 @@ function pokerCardLabel(c){return c?pokerRankLabel(c.rank)+SUITS[c.suit]:"?";}
 /* 每位玩家只能看到別人的牌；自己的牌面永遠不進 broadcast、也不寄給自己 */
 function pokerViewFor(pid){
   var view={};
+  /* 沒參加這局的人（旁觀玩家/電視）不給任何牌面，避免公開螢幕曝光 */
+  if(!state||state.selectedIds.indexOf(pid)<0)return view;
   Object.keys(hostPokerCards).forEach(function(id){
     if(id!==pid)view[id]=hostPokerCards[id];
   });
@@ -1415,7 +2433,7 @@ function dealPokerBomb(starterId,round,redrawId){
   /* 主持人用同一套 private view（不含自己的牌），客人各自收到別人的牌 */
   myPokerView=pokerViewFor(myId);
   state.players.forEach(function(p){
-    if(p.id!==myId&&p.online)
+    if(p.id!==myId&&p.online&&state.selectedIds.indexOf(p.id)>=0)
       sendPrivate(p.id,{type:"private",kind:"pokerView",view:pokerViewFor(p.id)});
   });
   state.message="🃏💣 第 "+state.pokerBomb.round+" 局："
@@ -2607,12 +3625,15 @@ function buildWheel(){
 }
 function render(){
   if(!state)return;
+  sfxOnRender();
+  if(role==="spectator"){renderTv();return;}
   scheduleSnapshot();
   $("roomCodeText").textContent=state.roomCode;
   $("roomCodeBox").firstChild.textContent=demoMode?"試玩模式 ":"房間碼 ";
   $("copyCodeBtn").style.display=demoMode?"none":"";
   $("shareBtn").style.display=demoMode?"none":"";
   $("qrBtn").style.display=demoMode?"none":"";
+  $("tvLinkBtn").style.display=demoMode?"none":"";
   $("statusLine").innerHTML="<b>第 "+state.round+" 輪</b> · "+esc(state.message||"");
   var showWheel=["lobby","spinning","pickSpin","elim"].indexOf(state.phase)>=0;
   $("wheelCol").style.display=showWheel?"":"none";
@@ -2763,7 +3784,8 @@ function renderPanel(){
   if(state.phase==="lobby"){
     if(isHost){
       var actN=activePlayers().length;
-      html+='<h2>🎡 主持人控制台</h2><p class="hint">目前 '+actN+' 人在房間裡。朋友還沒進來就把房間碼給他們；人齊了選遊戲開始。遊戲會連續進行下一輪，按結束遊戲才回大廳。</p>'
+      html+='<h2>🎡 主持人控制台</h2><p class="hint">目前 '+actN+' 人在房間裡。'
+        +(state.spectatorCount?'📺 '+state.spectatorCount+' 台電視觀戰中（唯讀，不佔名額）。':'')+'朋友還沒進來就把房間碼給他們；人齊了選遊戲開始。遊戲會連續進行下一輪，按結束遊戲才回大廳。</p>'
         +'<label class="lab" style="margin-top:14px;">選遊戲</label>';
       var gg=GAME_TYPES[hostGameType],need=GAME_MIN[hostGameType]||2;
       GAME_GROUPS.forEach(function(gr){
@@ -2906,6 +3928,7 @@ function renderPanel(){
     }else{
       html+='<h2>'+themeOf(state.theme||currentTheme).emoji+' 等主持人開始</h2><p class="hint">你已經在房間裡了（目前 '+activePlayers().length+' 人）。遊戲開始時在你的手機上操作。</p>'
         +'<p class="hint" style="margin-top:10px;">本輪設定：<b style="color:var(--gold)">'+esc(settingsSummary())+"</b></p>"
+        +(state.spectatorCount?'<p class="hint">📺 '+state.spectatorCount+' 台電視觀戰中</p>':"")
         +'<p class="hint">玩法：主持人選遊戲（真心話大冒險／終極密碼／誰是臥底／二選一／你說我猜／國王遊戲），輸的人罰酒 🍺，贏的人拿 ⭐ 積分。</p>';
       if(state.questionMode==="picker"&&state.prevLosers.length){
         html+='<p class="hint">😈 本輪出題官：'+state.prevLosers.map(function(id){
@@ -4188,6 +5211,7 @@ function miniDice(body){
       ticks++;
       if(ticks>=10){
         clearInterval(iv);
+        SFX.play("spinStop");
         totalEl.innerHTML=count+" 顆總點數 <b style=\"color:var(--gold)\">"+total+"</b> 點";
       }
     },70);
@@ -4226,15 +5250,15 @@ function miniReaction(body){
       pad.innerHTML="🔴 等變綠色…<br><small>搶跑就失敗喔</small>";
       miniClearTimers();
       var t=setTimeout(function(){
-        stage="go";goAt=Date.now();pad.className="mini-pad go";
+        stage="go";goAt=Date.now();pad.className="mini-pad go";SFX.play("go");
         pad.innerHTML="🟢 按！！";
       },1500+Math.random()*2500);
       miniTimers.push(t);
     }else if(stage==="wait"){
-      miniClearTimers();stage="done";pad.className="mini-pad idle";
+      miniClearTimers();stage="done";pad.className="mini-pad idle";SFX.play("wrong");
       pad.innerHTML="😅 搶跑了！<br><small>點我再試一次</small>";
     }else if(stage==="go"){
-      var ms=Date.now()-goAt;stage="done";pad.className="mini-pad idle";
+      var ms=Date.now()-goAt;stage="done";pad.className="mini-pad idle";SFX.play("correct");
       var b=miniBest("reaction",ms,true);
       pad.innerHTML="⚡ "+ms+" ms<br><small>點我再測一次</small>";
       $("miniReactionHint").textContent="最佳紀錄 "+b+" ms"+(b===ms?"（新紀錄 🎉）":"");
@@ -4256,6 +5280,7 @@ function miniTap(body){
         var remain=endsAt-Date.now();
         if(remain<=0){
           clearInterval(iv);stage="done";pad.className="mini-pad idle";
+          SFX.play("win");
           var b=miniBest("tap",count,false);
           pad.innerHTML="🏁 "+count+" 下<br><small>點我再挑戰一次</small>";
           $("miniTapHint").textContent="最佳紀錄 "+b+" 下"+(b===count?"（新紀錄 🎉）":"");
@@ -4285,6 +5310,7 @@ function miniCoin(body){
         clearInterval(iv);
         var isHead=Math.random()<0.5;
         if(isHead)heads++;else tails++;
+        SFX.play("coin");
         faceEl.textContent=isHead?"🌕":"🌑";
         $("miniCoinHint").innerHTML="結果：<b style=\"color:var(--gold)\">"
           +(isHead?"正面":"反面")+"</b>（累計 正面 "+heads+" · 反面 "+tails+"）";
@@ -4307,7 +5333,9 @@ function miniRps(body){
       var keys=Object.keys(RPS);
       var cpu=keys[Math.floor(Math.random()*3)];
       var result=mine===cpu?"平手 🤝":beats[mine]===cpu?"你贏了 🎉":"電腦贏了 😅";
-      if(mine===cpu)score.draw++;else if(beats[mine]===cpu)score.win++;else score.lose++;
+      if(mine===cpu){score.draw++;SFX.play("pop");}
+      else if(beats[mine]===cpu){score.win++;SFX.play("correct");}
+      else{score.lose++;SFX.play("wrong");}
       $("miniRpsFace").textContent=RPS[mine].hand+" vs "+RPS[cpu].hand;
       $("miniRpsHint").innerHTML="你出 "+RPS[mine].label+"，電腦出 "+RPS[cpu].label
         +"：<b style=\"color:var(--gold)\">"+result+"</b>（"+score.win+" 勝 "+score.lose+" 敗 "+score.draw+" 和）";
@@ -4328,7 +5356,7 @@ function miniLucky(body){
     var iv=setInterval(function(){
       el.textContent=min+Math.floor(Math.random()*(max-min+1));
       ticks++;
-      if(ticks>=12)clearInterval(iv);
+      if(ticks>=12){clearInterval(iv);SFX.play("spinStop");}
     },60);
     miniTimers.push(iv);
   };
@@ -4359,11 +5387,13 @@ function miniMemory(body){
           if(xi===a||xi===c)x.classList.add("done");
         });
         var pairs=Object.keys(done).length/2;
+        SFX.play(pairs>=6?"win":"correct");
         if(pairs>=6){
           var sec=Math.round((Date.now()-startAt)/1000);
           $("miniMemoryHint").innerHTML="🎉 全部配對完成！用了 "+moves+" 步、"+sec+" 秒";
         }else $("miniMemoryHint").textContent="配對成功！已完成 "+pairs+"／6 對（"+moves+" 步）";
       }else{
+        SFX.play("wrong");
         lock=true;
         var t=setTimeout(function(){
           body.querySelectorAll("[data-minimem]").forEach(function(x){
@@ -4387,4 +5417,53 @@ function miniMemory(body){
   grid.querySelectorAll("[data-mini]").forEach(function(b){
     b.onclick=function(){miniOpen(b.getAttribute("data-mini"));};
   });
+})();
+
+/* ============ 音效開關 / 電視觀戰入口綁定 ============ */
+SFX.refreshToggles();
+$("tvJoinBtn").onclick=function(){
+  joinSpectator($("tvRoomInput").value.trim());
+};
+$("tvRoomInput").addEventListener("keydown",function(e){
+  if(e.key==="Enter")joinSpectator($("tvRoomInput").value.trim());
+});
+$("tvLeaveBtn").onclick=function(){leaveSpectator();};
+$("tvRetryBtn").onclick=function(){
+  tvTries=0;joinSpectator(tvCode||$("tvRoomInput").value.trim());
+};
+$("tvLinkBtn").onclick=function(){
+  var code=state?state.roomCode:"";
+  var url=location.origin+location.pathname+"?tv="+encodeURIComponent(code);
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(
+      function(){toast("電視觀戰連結複製好了，在電視瀏覽器開啟就能看 📺");},
+      function(){toast(url,6000);});
+  }else toast(url,6000);
+};
+/* 電視遙控器：方向鍵在觀戰畫面按鈕間移動焦點，OK/Enter 原生觸發 */
+document.addEventListener("keydown",function(e){
+  if(!document.body.classList.contains("tv-mode"))return;
+  if(["ArrowRight","ArrowLeft","ArrowDown","ArrowUp"].indexOf(e.key)<0)return;
+  e.preventDefault();
+  var btns=Array.prototype.filter.call(
+    document.querySelectorAll("#tvView button"),
+    function(b){return !b.hidden&&!b.disabled;});
+  if(!btns.length)return;
+  var idx=btns.indexOf(document.activeElement);
+  var dir=(e.key==="ArrowRight"||e.key==="ArrowDown")?1:-1;
+  var next=idx<0?btns[0]:btns[(idx+dir+btns.length)%btns.length];
+  next.focus();
+});
+/* 網址 ?tv=123456 / ?spectate=123456 直達電視觀戰（等 PeerJS 載入） */
+(function(){
+  var m=location.search.match(/[?&](?:tv|spectate)=(\d{6})/);
+  if(!m)return;
+  $("tvRoomInput").value=m[1];
+  var waited=0;
+  (function waitPeer(){
+    if(typeof Peer!=="undefined"){joinSpectator(m[1]);return;}
+    waited+=200;
+    if(waited<15000)setTimeout(waitPeer,200);
+    else showTvScreen("連線元件載入失敗，請檢查網路後重新整理 📺");
+  })();
 })();
