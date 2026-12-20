@@ -238,3 +238,7 @@
   footer{text-align:center;color:#7fa58c;font-size:12.5px;margin-top:26px;line-height:1.8;padding:0 10px;}
   .toast{position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%) translateY(80px);background:#fdf6e3;color:#2b2118;font-weight:900;padding:13px 20px;border-radius:999px;z-index:50;box-shadow:0 12px 30px rgba(0,0,0,.45);transition:transform .3s;max-width:92vw;text-align:center;font-size:15px;}
   .toast.show{transform:translateX(-50%) translateY(0);}
+  /* 圓角保險：寫死數值，避免變數失效時全變直角 */
+  button,input[type=text],select,textarea,.seg button,.mode-grid button,.loser-pick button,.qbank button,.battle-row,.event-banner,.err,.roomcode,.upload-btn{border-radius:16px;}
+  .panel,.big-btn,.qcard,.colorcard,.playing-card,.reaction-pad,.tap-pad,.keypad button,.keypad-display,.choose-grid button,.rps button,.physical-task,.qr-box{border-radius:22px;}
+  .chip,.team-tag,.level-badge,.toast{border-radius:999px;}
