@@ -1314,16 +1314,16 @@ function clampBombDice(n){
 function rollDiceBomb(starterId,round){
   var ids=state.selectedIds.filter(function(id){var p=playerById(id);return p&&p.online;});
   if(ids.length<2)ids=state.selectedIds.slice();
+  /* 顯示排序固定為參加順序，不因起始玩家旋轉；turn 指標移動提醒輪到誰 */
   var order=ids.slice();
-  var si=order.indexOf(starterId);
-  if(si>0)order=order.slice(si).concat(order.slice(0,si));
+  var si=order.indexOf(starterId);if(si<0)si=0;
   var count=clampBombDice(ids.length),dice=[],target=0;
   for(var i=0;i<count;i++){var d=1+Math.floor(Math.random()*6);dice.push(d);target+=d;}
-  state.diceBomb={stage:"play",order:order,turn:0,current:0,dice:dice,target:target,
+  state.diceBomb={stage:"play",order:order,turn:si,current:0,dice:dice,target:target,
     diceCount:count,round:round||1,loserId:null,lastCall:null};
   state.phase="diceBomb";
   state.message="🎲💣 第 "+state.diceBomb.round+" 局：擲了 "+count+" 顆骰子，總點數 "
-    +target+" 就是炸彈！從 "+playerById(order[0]).name+" 開始，輪流喊 +1~3，喊到或超過 "
+    +target+" 就是炸彈！從 "+playerById(order[si]).name+" 開始，輪流喊 +1~3，喊到或超過 "
     +target+" 的人輸 💥";
 }
 function diceBombCurrentId(){
@@ -1367,9 +1367,9 @@ function pokerViewFor(pid){
 function dealPokerBomb(starterId,round,redrawId){
   var ids=state.selectedIds.filter(function(id){var p=playerById(id);return p&&p.online;});
   if(ids.length<2)ids=state.selectedIds.slice();
+  /* 顯示排序固定為參加順序，不因起始玩家旋轉；turn 指標移動提醒輪到誰 */
   var order=ids.slice();
-  var si=order.indexOf(starterId);
-  if(si>0)order=order.slice(si).concat(order.slice(0,si));
+  var si=order.indexOf(starterId);if(si<0)si=0;
   /* 下一局只有輸家重新抽牌，其他人維持手上的牌；
      新加入／重連但還沒牌的人補抽，離線或已離開的人清掉牌面。
      第一局（redrawId 為空）全員重新抽牌。 */
@@ -1391,7 +1391,7 @@ function dealPokerBomb(starterId,round,redrawId){
   deck=shuffle(deck);
   hostPokerCards={};
   ids.forEach(function(id){hostPokerCards[id]=kept[id]||deck.pop();});
-  state.pokerBomb={stage:"play",order:order,turn:0,current:0,cycle:1,
+  state.pokerBomb={stage:"play",order:order,turn:si,current:0,cycle:1,
     round:round||1,loserId:null,revealed:null,lastCall:null};
   state.phase="pokerBomb";
   /* 主持人用同一套 private view（不含自己的牌），客人各自收到別人的牌 */
@@ -1402,7 +1402,7 @@ function dealPokerBomb(starterId,round,redrawId){
   });
   state.message="🃏💣 第 "+state.pokerBomb.round+" 局："
     +(redrawId?"只有輸家重新抽牌，其他人維持手上的牌！":"每人抽了一張牌，自己的牌自己看不到！")
-    +"從 "+playerById(order[0]).name+" 開始輪流喊 +1~3，喊中自己牌面點數的人輸 💥"
+    +"從 "+playerById(order[si]).name+" 開始輪流喊 +1~3，喊中自己牌面點數的人輸 💥"
     +"（喊超過 13 就重新從 1 開始）";
 }
 function pokerBombCurrentId(){
@@ -1419,7 +1419,8 @@ function handlePokerBomb(pid,msg){
   pb.lastCall={pid:pid,nums:nums};
   if(mine&&nums.indexOf(mine.rank)>=0){
     pb.current=nums[nums.length-1];pb.stage="done";pb.loserId=pid;
-    pb.revealed=JSON.parse(JSON.stringify(hostPokerCards));
+    /* 只公開輸家的牌：其他人下一局保留手牌，且仍不知道自己的牌，不可全員亮牌 */
+    pb.revealed={};pb.revealed[pid]=JSON.parse(JSON.stringify(mine));
     bombLose(pid,[]);
     state.message="💥 "+p.name+" 喊了 "+nums.join("、")+"，喊中自己的牌 "
       +pokerCardLabel(mine)+"（"+mine.rank+" 點），爆炸了！";
@@ -3491,7 +3492,14 @@ function renderPanel(){
       +'<div class="bomb-dice">'+db.dice.map(function(d){return diceHTML(d,"die-md");}).join("")+"</div>"
       +'<p class="hint" style="text-align:center;">'+db.diceCount+" 顆骰子總點數 <b style=\"color:var(--gold)\">"
       +db.target+"</b> 就是炸彈 💣</p>"
-      +'<div class="big-display">'+db.current+"</div>";
+      +'<div class="big-display">'+db.current+"</div>"
+      +'<div class="battle-list">'+db.order.map(function(id){
+          var p=playerById(id);
+          return '<div class="battle-row'+(db.stage==="done"&&id===db.loserId?" loser":"")+'">'
+            +avatarHtml(p,"ava-sm")+'<span class="grow">'+esc(p?p.name:"")+(id===myId?"（你）":"")
+            +(db.stage==="play"&&id===dbTurn?" 👈 輪到他喊":"")
+            +(db.stage==="done"&&id===db.loserId?" 💥 爆炸":"")+"</span></div>";
+        }).join("")+"</div>";
     if(db.stage==="done"){
       var dbLoser=playerById(db.loserId);
       html+='<p class="hint" style="text-align:center;font-size:16px;">💥 <b style="color:var(--gold)">'
@@ -3526,11 +3534,18 @@ function renderPanel(){
       +"</b>（第 "+pb.cycle+" 圈）· 自己的牌自己看不到，喊中自己點數就爆炸 💥<br>喊超過 13 重新從 1 開始</p>"
       +'<div class="battle-list">'+pb.order.map(function(id){
           var p=playerById(id);
-          var card=pb.stage==="done"&&pb.revealed?pb.revealed[id]:myPokerView[id];
           var isMe=id===myId;
-          var face=(pb.stage==="done"||!isMe)
-            ?(card?pokerCardLabel(card)+"（"+card.rank+" 點）":"?")
-            :"❓ 你的牌（自己看不到）";
+          var card,face;
+          if(pb.stage==="done"){
+            /* 結算只亮輸家的牌，其他人維持手牌不公開 */
+            card=id===pb.loserId&&pb.revealed?pb.revealed[id]:null;
+            face=card?pokerCardLabel(card)+"（"+card.rank+" 點）💥"
+              :(isMe?"❓ 你的牌（自己看不到）":"🂠 維持手牌（不公開）");
+          }else{
+            card=myPokerView[id];
+            face=!isMe?(card?pokerCardLabel(card)+"（"+card.rank+" 點）":"?")
+              :"❓ 你的牌（自己看不到）";
+          }
           var red=card&&(card.suit===1||card.suit===2);
           return '<div class="battle-row'+(pb.stage==="done"&&id===pb.loserId?" loser":"")+'">'
             +avatarHtml(p,"ava-sm")+'<span class="grow">'+esc(p?p.name:"")+(isMe?"（你）":"")

@@ -249,10 +249,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
      w.state.diceBomb.stage === 'done' && w.state.diceBomb.loserId === dbTurn
      && w.state.losers.includes(dbTurn)
      && w.playerById(dbTurn).drinks === dbDrinksBefore + 2);
+  const dbOrderBefore = w.state.diceBomb.order.slice();
   w.eval('hostDiceBombNext();');
   ok('diceBomb next round loser starts',
      w.state.diceBomb.stage === 'play' && w.state.diceBomb.round === 2
      && w.eval('diceBombCurrentId()') === dbTurn);
+  ok('diceBomb display order fixed across rounds (pointer moves, no re-sort)',
+     JSON.stringify(w.state.diceBomb.order) === JSON.stringify(dbOrderBefore)
+     && w.state.diceBomb.turn === dbOrderBefore.indexOf(dbTurn));
   w.eval('hostBombDice=0;hostNextRound();');
 
   // 撲克牌數字炸彈：牌面不進 broadcast state、喊中自己點數輸、揭曉
@@ -281,11 +285,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok('pokerBomb calling own rank loses',
      w.state.pokerBomb.stage === 'done' && w.state.pokerBomb.loserId === pbTurn
      && w.state.losers.includes(pbTurn));
-  ok('pokerBomb revealed after loss',
+  ok('pokerBomb reveal shows only loser card (others keep hidden hand)',
      !!w.state.pokerBomb.revealed
-     && w.state.selectedIds.every(id => !!w.state.pokerBomb.revealed[id]));
+     && JSON.stringify(Object.keys(w.state.pokerBomb.revealed)) === JSON.stringify([pbTurn])
+     && w.state.pokerBomb.revealed[pbTurn].rank === pbRank);
+  // 結算畫面：非輸家不亮牌，本人永遠看不到自己的牌
+  w.eval('render();');
+  const pbDoneText = w.document.body.textContent;
+  ok('pokerBomb done screen does not expose non-loser cards',
+     pbDoneText.includes('維持手牌（不公開）')
+     && !w.state.selectedIds.filter(id => id !== pbTurn).some(id => {
+          const c = w.eval(`hostPokerCards["${id}"]`);
+          return pbDoneText.includes(w.eval(`pokerCardLabel(hostPokerCards["${id}"])`) + '（' + c.rank + ' 點）💥');
+        }));
   // 下一局：只有輸家重新抽牌，其他人維持手上的牌；
   // 沒牌的人（新加入／重連）補抽，離線／離開者的舊牌清掉
+  const pbOrderBefore = w.state.pokerBomb.order.slice();
   const pbCardsBefore = JSON.parse(w.eval('JSON.stringify(hostPokerCards)'));
   const pbNoCardId = w.state.selectedIds.find(id => id !== pbTurn);
   w.eval(`delete hostPokerCards["${pbNoCardId}"];hostPokerCards["staleGoneId"]={rank:9,suit:1};`);
@@ -295,6 +310,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
      w.state.pokerBomb.stage === 'play' && w.state.pokerBomb.round === 2
      && w.eval('pokerBombCurrentId()') === pbTurn
      && !JSON.stringify(w.state).includes('"rank"'));
+  ok('pokerBomb display order fixed across rounds (pointer moves, no re-sort)',
+     JSON.stringify(w.state.pokerBomb.order) === JSON.stringify(pbOrderBefore)
+     && w.state.pokerBomb.turn === pbOrderBefore.indexOf(pbTurn));
   ok('pokerBomb non-losers keep their cards next round',
      w.state.selectedIds.filter(id => id !== pbTurn && id !== pbNoCardId)
         .every(id => JSON.stringify(pbCardsAfter[id]) === JSON.stringify(pbCardsBefore[id])));
