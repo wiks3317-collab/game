@@ -445,7 +445,17 @@ async function waitFor(cond, timeout = 8000) {
      w.document.querySelectorAll('.sound-toggle').length >= 4);
   const allIds = [...w.document.querySelectorAll('[id]')].map(e => e.id);
   ok('no duplicate ids', new Set(allIds).size === allIds.length);
-  ok('asset version bumped to o', html.includes('20261220o') && !html.includes('20261220n'));
+  // 版號一致性：index.html ?v=、sw.js SHELL ?v=、app.js ASSET_V 三處同步
+  const idxHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const swJs = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  const appJs = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const vOf = txt => [...txt.matchAll(/\?v=([0-9a-z]+)/g)].map(m => m[1]);
+  const assetV = (appJs.match(/ASSET_V = "([0-9a-z]+)"/) || [])[1];
+  ok('asset versions in sync (index/sw/app)',
+     !!assetV && vOf(idxHtml).length === 3 && vOf(swJs).length === 3
+     && vOf(idxHtml).every(v => v === assetV)
+     && vOf(swJs).every(v => v === assetV)
+     && /party-game-v\d+/.test(swJs));
 
   // 電視觀戰：加入不進玩家列表、不佔名額、只收公開 state
   const playersBefore = w.state.players.length;
@@ -626,6 +636,213 @@ async function waitFor(cond, timeout = 8000) {
   ok('spectator state shows heart counts/top only, no decks',
      !!pub.heart && pub.heart.counts[htWrong] === w.state.heart.counts[htWrong]
      && !JSON.stringify(pub).includes('hostHeartDecks'));
+  w.eval('hostEndGame();');
+
+  // 客人 state 白名單：出招/牌堆/綠燈毫秒/作答/投票/轉盤劇透結算前不外送
+  w.eval('hostGameType="rps";hostStartParty();');
+  await sleep(50);
+  let gIds = w.state.selectedIds.slice();
+  w.eval(`state.picks={};handleAction("${gIds[1]}",{type:"pick",value:"rock"});
+          handleAction("${gIds[2]}",{type:"pick",value:"paper"});`);
+  let guest = w.eval(`guestStateFor("${gIds[2]}")`);
+  ok('guest sees own pick, others placeholder only',
+     guest.picks[gIds[2]] === 'paper' && guest.picks[gIds[1]] === true
+     && !JSON.stringify(guest).includes('"rock"'));
+  ok('guest state has no deck/reaction secret fields',
+     Array.isArray(guest.deck) && guest.deck.length === 0
+     && guest.reactionDelay === 0 && guest.reactionGoAt === undefined);
+  w.eval('hostEndGame();');
+  w.eval('hostGameType="poker";hostStartParty();');
+  await sleep(50);
+  gIds = w.state.selectedIds.slice();
+  w.eval(`state.picks={};handleAction("${gIds[1]}",{type:"pick"});`);
+  guest = w.eval(`guestStateFor("${gIds[2]}")`);
+  ok('guest state hides deck order and others poker pick',
+     w.state.deck.length > 0 && guest.deck.length === 0
+     && guest.picks[gIds[1]] === true);
+  guest = w.eval(`guestStateFor("${gIds[1]}")`);
+  ok('guest sees own poker pick',
+     guest.picks[gIds[1]] && typeof guest.picks[gIds[1]].rank === 'number');
+  w.eval('hostEndGame();');
+  w.eval('hostGameType="reaction";hostStartParty();');
+  await sleep(50);
+  guest = w.eval(`guestStateFor("${w.state.selectedIds[1]}")`);
+  ok('guest reaction green-light ms hidden, go signal off',
+     guest.reactionDelay === 0 && guest.reactionGo === false
+     && w.state.reactionDelay >= 2200);
+  w.eval('state.reactionGoAt=Date.now()-1;');
+  guest = w.eval(`guestStateFor("${w.state.selectedIds[1]}")`);
+  ok('guest reaction go signal on after green light', guest.reactionGo === true);
+  w.eval('hostEndGame();');
+  w.eval('hostCustomQMode="bank";hostGameType="quiz";hostStartParty();');
+  await sleep(50);
+  gIds = w.state.selectedIds.slice();
+  w.eval(`state.quiz.answers={};handleAction("${gIds[1]}",{type:"quizAnswer",value:1});`);
+  guest = w.eval(`guestStateFor("${gIds[2]}")`);
+  ok('guest quiz answers hidden before reveal',
+     guest.quiz.result === null && guest.quiz.answers[gIds[1]].choice === -1);
+  guest = w.eval(`guestStateFor("${gIds[1]}")`);
+  ok('guest sees own quiz answer', guest.quiz.answers[gIds[1]].choice === 1);
+  w.eval('hostEndGame();');
+  w.eval('hostGameType="undercover";hostStartParty();');
+  await sleep(50);
+  gIds = w.state.selectedIds.slice();
+  const ucWords2 = w.eval('Object.values(hostUcWords)');
+  w.eval(`state.uc.stage="vote";state.uc.votes={};
+          state.uc.votes["${gIds[1]}"]="${gIds[2]}";`);
+  guest = w.eval(`guestStateFor("${gIds[3]}")`);
+  ok('guest undercover words/votes hidden before tally',
+     guest.uc.civWord === null && guest.uc.spyWord === null
+     && guest.uc.votes[gIds[1]] === true
+     && ucWords2.every(word => !JSON.stringify(guest).includes(word)));
+  guest = w.eval(`guestStateFor("${gIds[1]}")`);
+  ok('guest sees own undercover vote', guest.uc.votes[gIds[1]] === gIds[2]);
+  w.eval('hostEndGame();');
+  w.eval('hostGameType="td";hostSpin();');
+  guest = w.eval(`guestStateFor("${w.state.players[1].id}")`);
+  ok('guest spin winner hidden before reveal',
+     guest.phase === 'spinning' && guest.selectedIds.length === 0
+     && typeof guest.spinRotation === 'number');
+  w.eval(`state.phase="pickSpin";
+    state.pickSpin={gameType:"quiz",designated:["${gIds[0]}"],
+      chosen:["${gIds[1]}","${gIds[2]}"]};
+    state.selectedIds=["${gIds[1]}","${gIds[2]}"];`);
+  guest = w.eval(`guestStateFor("${gIds[3]}")`);
+  ok('guest pickSpin chosen hidden, count only',
+     guest.pickSpin.chosen === undefined && guest.pickSpin.chosenCount === 2
+     && JSON.stringify(guest.selectedIds) === JSON.stringify([gIds[0]]));
+  w.eval(`state.phase="elim";
+    state.elim={alive:["${gIds[0]}","${gIds[1]}","${gIds[2]}"],
+      outOrder:[],spinning:true,lastOut:"${gIds[2]}"};
+    state.selectedIds=["${gIds[2]}"];`);
+  guest = w.eval(`guestStateFor("${gIds[3]}")`);
+  ok('guest elim victim hidden while spinning',
+     guest.elim.lastOut === null
+     && JSON.stringify(guest.selectedIds)
+        === JSON.stringify([gIds[0], gIds[1], gIds[2]]));
+  w.eval('hostEndGame();');
+  // broadcast 整合：真客人連線只收到白名單 state
+  w.eval('hostGameType="rps";hostStartParty();');
+  await sleep(50);
+  gIds = w.state.selectedIds.slice();
+  w.eval(`state.picks={};handleAction("${gIds[1]}",{type:"pick",value:"rock"});`);
+  const fakeGuest = { peer: 'guestFake1', sent: [], handlers: {},
+    on(ev, fn) { this.handlers[ev] = fn; },
+    send(m) { this.sent.push(m); } };
+  w.__fakeGuest = fakeGuest;
+  w.eval('demoMode=false;setupHostConn(window.__fakeGuest);');
+  fakeGuest.handlers.data({ type: 'join',
+    player: { id: 'guestTest1', name: '客人測試', emoji: '🎉' } });
+  const guestMsg = fakeGuest.sent.filter(m => m.type === 'state').pop();
+  ok('broadcast to guest is whitelist state',
+     !!guestMsg && guestMsg.state.picks[gIds[1]] === true
+     && !JSON.stringify(guestMsg.state).includes('"rock"')
+     && guestMsg.state.deck.length === 0);
+  fakeGuest.handlers.close();
+  w.eval('demoMode=true;hostKick("guestTest1");hostEndGame();');
+
+  // 離線不卡桌：臥底描述輪到離線者跳過
+  w.eval('hostGameType="undercover";hostStartParty();');
+  await sleep(50);
+  const ucCur = w.eval('ucCurrentDescId()');
+  w.eval(`playerById("${ucCur}").online=false;advanceOffline("${ucCur}");`);
+  ok('undercover offline describer skipped',
+     w.state.uc.stage === 'vote' || w.eval('ucCurrentDescId()') !== ucCur);
+  ok('undercover offline description marked',
+     (w.state.uc.descriptions[ucCur] || '').includes('離線'));
+  w.eval(`playerById("${ucCur}").online=true;hostEndGame();`);
+  // 離線不卡桌：臥底投票最後一人離線能結算
+  w.eval('hostGameType="undercover";hostStartParty();');
+  await sleep(50);
+  const ucAlive = w.state.uc.alive.slice();
+  const ucTarget = ucAlive[0], ucLast = ucAlive[ucAlive.length - 1];
+  w.eval(`state.uc.stage="vote";state.uc.votes={};
+    state.uc.alive.forEach(function(id){
+      if(id==="${ucLast}")return;
+      state.uc.votes[id]=id==="${ucTarget}"?"${ucAlive[1]}":"${ucTarget}";
+    });
+    playerById("${ucLast}").online=false;advanceOffline("${ucLast}");`);
+  ok('undercover vote settles when last voter offline',
+     !w.state.uc.alive.includes(ucTarget) || w.state.phase === 'partyResult');
+  w.eval(`playerById("${ucLast}").online=true;hostEndGame();`);
+  // 離線不卡桌：搶答/二選一/平均數最後一人離線能結算
+  w.eval('hostCustomQMode="bank";hostGameType="quiz";hostStartParty();');
+  await sleep(50);
+  let offLast = w.state.selectedIds[w.state.selectedIds.length - 1];
+  w.eval(`state.quiz.answers={};
+    state.selectedIds.forEach(function(id){
+      if(id!=="${offLast}")state.quiz.answers[id]={choice:0,at:Date.now()};
+    });
+    playerById("${offLast}").online=false;advanceOffline("${offLast}");`);
+  ok('quiz settles when last answerer offline',
+     w.state.quiz.stage === 'reveal' && !!w.state.quiz.result);
+  w.eval(`playerById("${offLast}").online=true;hostEndGame();`);
+  w.eval('hostGameType="either";hostStartParty();');
+  await sleep(50);
+  offLast = w.state.selectedIds[w.state.selectedIds.length - 1];
+  w.eval(`hostEitherVotes={};
+    state.selectedIds.forEach(function(id){
+      if(id!=="${offLast}")hostEitherVotes[id]="a";
+    });
+    state.either.votedIds=Object.keys(hostEitherVotes);
+    playerById("${offLast}").online=false;advanceOffline("${offLast}");`);
+  ok('either settles when last voter offline',
+     w.state.either.stage === 'reveal' && !!w.state.either.result);
+  w.eval(`playerById("${offLast}").online=true;hostEndGame();`);
+  w.eval('hostGameType="avg";hostStartParty();');
+  await sleep(50);
+  offLast = w.state.avg.alive[w.state.avg.alive.length - 1];
+  w.eval(`hostAvgPicks={};
+    state.avg.alive.forEach(function(id){
+      if(id!=="${offLast}")hostAvgPicks[id]=50;
+    });
+    state.avg.pickedIds=Object.keys(hostAvgPicks);
+    playerById("${offLast}").online=false;advanceOffline("${offLast}");`);
+  ok('avg settles when last picker offline',
+     w.state.avg.stage === 'reveal' || w.state.phase === 'partyResult');
+  w.eval(`playerById("${offLast}").online=true;hostEndGame();`);
+  // 連續輪次 sessionIds 過濾離線者、重連後歸隊
+  const sessIds = w.state.players.map(p => p.id);
+  const sessOff = sessIds[sessIds.length - 1];
+  w.eval(`hostSession={gameType:"rps",participants:${JSON.stringify(sessIds)}};
+          playerById("${sessOff}").online=false;`);
+  ok('sessionIds filters offline participants',
+     !w.eval('sessionIds()').includes(sessOff)
+     && w.eval('sessionIds()').length === sessIds.length - 1);
+  w.eval(`playerById("${sessOff}").online=true;`);
+  ok('sessionIds includes reconnected participant',
+     w.eval('sessionIds()').includes(sessOff));
+  w.eval('hostSession=null;');
+  // 懲罰：已離線輸家自動代選，不卡 choose
+  const penOff = w.state.players[1].id;
+  w.eval(`playerById("${penOff}").online=false;
+          startPenalty(["${penOff}"]);`);
+  ok('offline loser penalty auto-advances past choose',
+     w.state.phase !== 'choose' || !!w.state.choices[penOff]);
+  w.eval(`playerById("${penOff}").online=true;hostEndGame();`);
+  // 客人端輪次判斷：抽鬼牌/心臟病用公開 counts（客人無 host-local 牌資料）
+  const omGuestIds = w.state.players.slice(0, 3).map(p => p.id);
+  w.eval(`state.phase="oldMaid";
+    state.oldMaid={stage:"play",order:${JSON.stringify(omGuestIds)},turn:1,
+      counts:{},safe:[],loserId:null,round:1,lastDraw:null,drawSeq:0};
+    state.oldMaid.counts["${omGuestIds[0]}"]=2;
+    state.oldMaid.counts["${omGuestIds[1]}"]=3;
+    state.oldMaid.counts["${omGuestIds[2]}"]=1;
+    hostOldMaidHands={};`);
+  ok('guest oldMaid current from counts',
+     w.eval('oldMaidCurrentId()') === omGuestIds[1]
+     && w.eval(`oldMaidTargetId("${omGuestIds[1]}")`) === omGuestIds[2]);
+  w.eval(`state.phase="heart";
+    state.heart={stage:"play",order:${JSON.stringify(omGuestIds)},turn:2,
+      call:1,lastCall:0,top:null,pileCount:0,counts:{},out:[],
+      loserId:null,round:1,slaps:[],slapSeq:0,flipSeq:0,
+      lastFlipperId:null,lastEvent:""};
+    state.heart.counts["${omGuestIds[0]}"]=5;
+    state.heart.counts["${omGuestIds[1]}"]=5;
+    state.heart.counts["${omGuestIds[2]}"]=4;
+    hostHeartDecks={};`);
+  ok('guest heart current from counts',
+     w.eval('heartCurrentId()') === omGuestIds[2]);
   w.eval('hostEndGame();');
 
   // 電視大螢幕渲染：排行/階段顯示，離開觀戰回入口
