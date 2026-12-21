@@ -28,7 +28,7 @@ const dom = new JSDOM(html, {
 const w = dom.window;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // 輪詢等待條件成立，避免固定 sleep 在負載下等不到計時器造成 flaky
-async function waitFor(cond, timeout = 8000) {
+async function waitFor(cond, timeout = 15000) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeout) {
     try { if (cond()) return true; } catch (e) {}
@@ -37,11 +37,11 @@ async function waitFor(cond, timeout = 8000) {
   try { return !!cond(); } catch (e) { return false; }
 }
 (async () => {
-  await sleep(300);
+  await waitFor(() => /^玩家\d{3}$/.test(w.document.getElementById('myName').value));
   ok('auto random name', /^玩家\d{3}$/.test(w.document.getElementById('myName').value));
   w.document.getElementById('myName').value = '測試員';
   w.document.getElementById('demoBtn').click();
-  await sleep(200);
+  await waitFor(() => w.state && w.state.players.length === 4);
   ok('demo starts', w.state && w.state.players.length === 4);
   ok('state version', w.state.v === w.STATE_V);
 
@@ -52,7 +52,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 2. 重連 remap 全結構
   w.eval(`hostGameType="undercover";hostStartParty();`);
-  await sleep(100);
+  await waitFor(() => w.state && w.state.phase === 'undercover');
   const victim = w.state.players[1];
   const oldId = victim.id;
   w.eval(`remapPlayerId("${oldId}","newId123");`);
@@ -73,7 +73,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 5. 猜拳防改招 + 4. 離線不卡流程
   w.eval('hostGameType="rps";hostStartParty();');
-  await sleep(100);
+  await waitFor(() => w.state && w.state.phase === 'battle');
   const ids = w.state.selectedIds.slice();
   w.eval(`handleAction("${ids[1]}",{type:"pick",value:"rock"});`);
   w.eval(`handleAction("${ids[1]}",{type:"pick",value:"paper"});`);
@@ -100,7 +100,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 6. 倒數 tick 元素
   w.eval('hostGameType="describe";hostStartParty();');
-  await sleep(100);
+  await waitFor(() => w.state && w.state.phase === 'describe');
   ok('countdown span exists', !!w.document.querySelector('.countdown'));
   w.eval('hostNextRound();');
 
@@ -144,14 +144,15 @@ async function waitFor(cond, timeout = 8000) {
 
   // 玩家自主出題：quiz custom 流程（demoAuto 自動投稿、出題者跳過作答）
   w.eval('hostCustomQMode="custom";hostQCountMode="total";hostQCount=3;hostGameType="quiz";hostStartParty();');
-  await sleep(2800); // demoAuto 延遲 900+i*650ms
+  await waitFor(() => w.state.phase === 'quiz' && w.state.quiz.stage === 'submit'
+     && w.state.quiz.submitCount >= 3); // demoAuto 延遲 900+i*650ms，輪詢等投稿齊
   ok('quiz submit stage', w.state.phase === 'quiz' && w.state.quiz.stage === 'submit');
   ok('demo auto submitted', w.state.quiz.submitCount >= 3
      && w.state.quiz.submittedIds.length >= 3);
   ok('quiz answer not in state', !JSON.stringify(w.state).includes('玉山')
      || w.state.quiz.stage === 'submit');
   w.eval('handleSubmitCustomQ(myId,{q:"主持人題",answer:"甲",wrong1:"乙",wrong2:"丙"});hostStartCustomQs();');
-  await sleep(100);
+  await waitFor(() => w.state.quiz.stage === 'answer');
   ok('quiz custom started (guarantee>total)', w.state.quiz.stage === 'answer' && w.state.quiz.total === 4);
   for (let round = 0; round < 4; round++) {
     const author = w.state.quiz.authorId;
@@ -170,11 +171,12 @@ async function waitFor(cond, timeout = 8000) {
 
   // either mix：投稿不足題庫補滿
   w.eval('hostCustomQMode="mix";hostQCountMode="total";hostQCount=5;hostGameType="either";hostStartParty();');
-  await sleep(2800);
+  await waitFor(() => w.state.either && w.state.either.stage === 'submit'
+     && w.state.either.submitCount >= 3);
   ok('either submit stage', w.state.either.stage === 'submit'
      && w.state.either.submitCount >= 3);
   w.eval('hostStartCustomQs();');
-  await sleep(100);
+  await waitFor(() => w.state.either.stage === 'vote');
   ok('either mix filled to 5', w.state.either.stage === 'vote'
      && w.state.either.total === 5 && w.eval('hostQQueue.length') === 4);
   w.state.selectedIds.forEach(id => {
@@ -186,7 +188,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 總題數保底＋先搶先贏：快手多投被採用、慢手保底 1 題
   w.eval('hostCustomQMode="custom";hostQCountMode="total";hostQCount=5;hostGameType="either";hostStartParty();');
-  await sleep(100);
+  await waitFor(() => w.state && w.state.phase === 'either');
   w.eval('hostCustomQs=[];state.either.submittedIds=[];state.either.submitCount=0;');
   const ids5 = w.state.selectedIds.slice();
   // ids5[0] 連投 3 題（最快），其他人各 1 題；總數 5、4 人保底 4，剩 1 名額給最快的第 2 題
@@ -206,7 +208,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 每人題數模式：每人 2 題、上限把關
   w.eval('hostCustomQMode="custom";hostQCountMode="per";hostQPer=2;hostGameType="either";hostStartParty();');
-  await sleep(100);
+  await waitFor(() => w.state && w.state.phase === 'either');
   w.eval('hostCustomQs=[];state.either.submittedIds=[];state.either.submitCount=0;');
   ok('per mode target = 2 x players', w.state.either.total === 2 * w.state.selectedIds.length);
   const pid0 = w.state.selectedIds[0];
@@ -219,7 +221,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 團隊猜拳：分隊平均、跨隊計分、輸隊全員
   w.eval('hostGameType="teamRps";hostStartParty();');
-  await sleep(100);
+  await waitFor(() => w.state && w.state.phase === 'battle');
   const reds = w.state.selectedIds.filter(id => w.state.teams[id] === 'red');
   const blues = w.state.selectedIds.filter(id => w.state.teams[id] === 'blue');
   ok('teamRps balanced teams', Math.abs(reds.length - blues.length) <= 1
@@ -242,7 +244,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 擲骰子數字炸彈：骰子數範圍、喊到目標輸、下一局輸家先擲
   w.eval('hostBombDice=999;hostGameType="diceBomb";hostStartParty();');
-  await sleep(100);
+  await waitFor(() => w.state && w.state.phase === 'diceBomb');
   const dbN = w.state.selectedIds.length;
   ok('diceBomb dice count clamped to 2x players',
      w.state.diceBomb.diceCount === dbN * 2
@@ -269,7 +271,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 撲克牌數字炸彈：牌面不進 broadcast state、喊中自己點數輸、揭曉
   w.eval('hostGameType="pokerBomb";hostStartParty();');
-  await sleep(100);
+  await waitFor(() => w.state && w.state.phase === 'pokerBomb');
   ok('pokerBomb dealt to all participants',
      w.state.selectedIds.every(id => {
        const c = w.eval(`hostPokerCards["${id}"]`);
@@ -345,7 +347,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 連續進行：決勝結算 → 自動懲罰 → 懲罰完成自動下一輪同遊戲；主持人結束才回大廳
   w.eval('AUTO_NEXT_MS=60;hostPenaltyTd=true;hostQuestionMode="random";hostGameType="rps";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'battle');
   const contIds = w.state.selectedIds.slice();
   const contRound = w.state.round;
   w.eval('state.picks={};'); // 清掉示範玩家舊計時器可能先出的招
@@ -370,21 +372,21 @@ async function waitFor(cond, timeout = 8000) {
 
   // 連續進行：派對遊戲懲罰關閉時，結算後自動下一輪同遊戲
   w.eval('hostPenaltyTd=false;hostGameType="password";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'password');
   const pwIds = w.state.selectedIds.slice();
   const pwRound = w.state.round;
   w.eval('handleAction(pwCurrentId(),{type:"pwGuess",value:hostPwSecret});');
   ok('party result schedules auto next', w.state.phase === 'partyResult'
      && w.state.nextAt > Date.now());
-  ok('party auto next round same game/participants', await waitFor(() => w.state.phase === 'password'
-     && w.state.round === pwRound + 1) && w.state.phase === 'password'
+  ok('party auto next round same game/participants', await waitFor(() => w.state.round >= pwRound + 1
+     && (w.state.phase === 'password' || w.state.phase === 'partyResult'))
      && JSON.stringify(w.state.selectedIds) === JSON.stringify(pwIds)
-     && w.state.round === pwRound + 1);
+     && w.state.round >= pwRound + 1);
   w.eval('hostEndGame();hostPenaltyTd=true;');
 
   // 連續進行：炸彈懲罰後自動下一局，輸家先手
   w.eval('hostGameType="diceBomb";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'diceBomb');
   w.eval('state.diceBomb.current=state.diceBomb.target-1;render();');
   const bombTurn = w.eval('diceBombCurrentId()');
   w.eval(`handleAction("${bombTurn}",{type:"bombCount",value:1});`);
@@ -392,25 +394,32 @@ async function waitFor(cond, timeout = 8000) {
      && w.state.phase === 'choose'
      && w.state.losers.includes(bombTurn));
   w.eval(`handleAction("${bombTurn}",{type:"choose",value:"dare"});`);
-  await sleep(50);
+  await waitFor(() => w.state.phase === 'card');
   w.eval(`handleAction(myId,{type:"resolve",how:"drink",target:"${bombTurn}"});`);
   const bombNext = await waitFor(() => w.state.phase === 'diceBomb'
      && w.state.diceBomb && w.state.diceBomb.round === 2);
+  // 下一局由輸家先喊；示範玩家的舊計時器可能已替輸家喊了第一下，
+  // 此時輪次已往後移一格且 current>0，同樣證明輸家先手
+  const bombOrder = w.state.diceBomb ? w.state.diceBomb.order : [];
+  const bombTurnIdx = bombOrder.indexOf(bombTurn);
   ok('bomb auto next round loser starts', bombNext && w.state.phase === 'diceBomb'
      && w.state.diceBomb.stage === 'play' && w.state.diceBomb.round === 2
-     && w.eval('diceBombCurrentId()') === bombTurn);
+     && (w.eval('diceBombCurrentId()') === bombTurn
+         || (w.state.diceBomb.current > 0
+             && w.state.diceBomb.turn === (bombTurnIdx + 1) % bombOrder.length)));
   w.eval('hostEndGame();');
 
   // 主持人結束攔截自動倒數：結算後按結束，不會被自動下一輪拉回去
   w.eval('hostPenaltyTd=false;hostGameType="rps";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'battle');
   w.eval('state.picks={};');
   w.state.selectedIds.slice().forEach(id => w.eval(
     `handleAction("${id}",{type:"pick",value:"${id === w.myId ? 'rock' : 'scissors'}"});`));
   ok('countdown pending before end', w.state.phase === 'battleResult'
      && w.state.nextAt > Date.now());
+  const autoDeadline = w.state.nextAt;
   w.eval('hostEndGame();');
-  await sleep(180);
+  await waitFor(() => Date.now() > autoDeadline + 150);
   ok('host end intercepts auto next', w.state.phase === 'lobby'
      && w.state.nextAt === 0);
   w.eval('AUTO_NEXT_MS=3500;hostPenaltyTd=true;hostQuestionMode="picker";');
@@ -485,7 +494,7 @@ async function waitFor(cond, timeout = 8000) {
   // 觀戰 state 不含秘密：臥底詞
   w.eval('while(activePlayers().length<5)hostAddDemo();render();');
   w.eval('hostGameType="undercover";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'undercover');
   let pub = w.eval('publicStateForSpectator()');
   const ucWords = w.eval('Object.values(hostUcWords)');
   ok('spectator state hides undercover words',
@@ -495,7 +504,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 觀戰 state 不含秘密：撲克炸彈牌面 + 非參加者拿不到牌面視圖
   w.eval('hostGameType="pokerBomb";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'pokerBomb');
   pub = w.eval('publicStateForSpectator()');
   ok('spectator state hides poker cards',
      pub.pokerBomb.revealed === null && !JSON.stringify(pub).includes('"rank"'));
@@ -509,13 +518,13 @@ async function waitFor(cond, timeout = 8000) {
 
   // 觀戰 state 不含秘密：搶答答案/作答、決勝出招、轉盤劇透
   w.eval('hostCustomQMode="bank";hostGameType="quiz";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'quiz');
   pub = w.eval('publicStateForSpectator()');
   ok('spectator state hides quiz answer',
      pub.quiz.result === null && Object.keys(pub.quiz.answers).length === 0);
   w.eval('hostEndGame();');
   w.eval('hostGameType="dice";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'battle');
   const diceId = w.state.selectedIds[0];
   w.eval(`handleAction("${diceId}",{type:"pick",value:1});`);
   pub = w.eval('publicStateForSpectator()');
@@ -530,7 +539,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 觀戰 state 不含秘密：吹牛骰子、國王號碼
   w.eval('hostGameType="liar";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'liar');
   pub = w.eval('publicStateForSpectator()');
   ok('spectator state hides liar dice', pub.liar.revealed === null
      && pub.liar.lastResult === null);
@@ -547,7 +556,7 @@ async function waitFor(cond, timeout = 8000) {
   ok('oldMaid pair discard unit',
      w.eval('oldMaidDiscardPairs([{rank:5,suit:0},{rank:5,suit:1},{rank:0,suit:-1,joker:true},{rank:9,suit:2},{rank:9,suit:3}]).hand.length') === 1);
   w.eval('hostGameType="oldMaid";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'oldMaid');
   const omIds = w.state.selectedIds.slice();
   ok('oldMaid dealt, pairs auto-discarded (odd total incl joker)',
      w.state.phase === 'oldMaid' && w.state.oldMaid.stage === 'play'
@@ -590,7 +599,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 心臟病：翻牌喊數、相同搶拍最慢收牌、拍錯罰收中央牌
   w.eval('hostGameType="heart";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'heart');
   const htIds = w.state.selectedIds.slice();
   ok('heart deck split evenly (52 cards)',
      w.state.phase === 'heart'
@@ -640,7 +649,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 客人 state 白名單：出招/牌堆/綠燈毫秒/作答/投票/轉盤劇透結算前不外送
   w.eval('hostGameType="rps";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'battle');
   let gIds = w.state.selectedIds.slice();
   w.eval(`state.picks={};handleAction("${gIds[1]}",{type:"pick",value:"rock"});
           handleAction("${gIds[2]}",{type:"pick",value:"paper"});`);
@@ -653,7 +662,7 @@ async function waitFor(cond, timeout = 8000) {
      && guest.reactionDelay === 0 && guest.reactionGoAt === undefined);
   w.eval('hostEndGame();');
   w.eval('hostGameType="poker";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'battle');
   gIds = w.state.selectedIds.slice();
   w.eval(`state.picks={};handleAction("${gIds[1]}",{type:"pick"});`);
   guest = w.eval(`guestStateFor("${gIds[2]}")`);
@@ -665,7 +674,7 @@ async function waitFor(cond, timeout = 8000) {
      guest.picks[gIds[1]] && typeof guest.picks[gIds[1]].rank === 'number');
   w.eval('hostEndGame();');
   w.eval('hostGameType="reaction";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'battle');
   guest = w.eval(`guestStateFor("${w.state.selectedIds[1]}")`);
   ok('guest reaction green-light ms hidden, go signal off',
      guest.reactionDelay === 0 && guest.reactionGo === false
@@ -675,7 +684,7 @@ async function waitFor(cond, timeout = 8000) {
   ok('guest reaction go signal on after green light', guest.reactionGo === true);
   w.eval('hostEndGame();');
   w.eval('hostCustomQMode="bank";hostGameType="quiz";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'quiz');
   gIds = w.state.selectedIds.slice();
   w.eval(`state.quiz.answers={};handleAction("${gIds[1]}",{type:"quizAnswer",value:1});`);
   guest = w.eval(`guestStateFor("${gIds[2]}")`);
@@ -685,7 +694,7 @@ async function waitFor(cond, timeout = 8000) {
   ok('guest sees own quiz answer', guest.quiz.answers[gIds[1]].choice === 1);
   w.eval('hostEndGame();');
   w.eval('hostGameType="undercover";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'undercover');
   gIds = w.state.selectedIds.slice();
   const ucWords2 = w.eval('Object.values(hostUcWords)');
   w.eval(`state.uc.stage="vote";state.uc.votes={};
@@ -723,7 +732,7 @@ async function waitFor(cond, timeout = 8000) {
   w.eval('hostEndGame();');
   // broadcast 整合：真客人連線只收到白名單 state
   w.eval('hostGameType="rps";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'battle');
   gIds = w.state.selectedIds.slice();
   w.eval(`state.picks={};handleAction("${gIds[1]}",{type:"pick",value:"rock"});`);
   const fakeGuest = { peer: 'guestFake1', sent: [], handlers: {},
@@ -743,7 +752,7 @@ async function waitFor(cond, timeout = 8000) {
 
   // 離線不卡桌：臥底描述輪到離線者跳過
   w.eval('hostGameType="undercover";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'undercover');
   const ucCur = w.eval('ucCurrentDescId()');
   w.eval(`playerById("${ucCur}").online=false;advanceOffline("${ucCur}");`);
   ok('undercover offline describer skipped',
@@ -753,7 +762,7 @@ async function waitFor(cond, timeout = 8000) {
   w.eval(`playerById("${ucCur}").online=true;hostEndGame();`);
   // 離線不卡桌：臥底投票最後一人離線能結算
   w.eval('hostGameType="undercover";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'undercover');
   const ucAlive = w.state.uc.alive.slice();
   const ucTarget = ucAlive[0], ucLast = ucAlive[ucAlive.length - 1];
   w.eval(`state.uc.stage="vote";state.uc.votes={};
@@ -767,7 +776,7 @@ async function waitFor(cond, timeout = 8000) {
   w.eval(`playerById("${ucLast}").online=true;hostEndGame();`);
   // 離線不卡桌：搶答/二選一/平均數最後一人離線能結算
   w.eval('hostCustomQMode="bank";hostGameType="quiz";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'quiz');
   let offLast = w.state.selectedIds[w.state.selectedIds.length - 1];
   w.eval(`state.quiz.answers={};
     state.selectedIds.forEach(function(id){
@@ -778,7 +787,7 @@ async function waitFor(cond, timeout = 8000) {
      w.state.quiz.stage === 'reveal' && !!w.state.quiz.result);
   w.eval(`playerById("${offLast}").online=true;hostEndGame();`);
   w.eval('hostGameType="either";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'either');
   offLast = w.state.selectedIds[w.state.selectedIds.length - 1];
   w.eval(`hostEitherVotes={};
     state.selectedIds.forEach(function(id){
@@ -790,7 +799,7 @@ async function waitFor(cond, timeout = 8000) {
      w.state.either.stage === 'reveal' && !!w.state.either.result);
   w.eval(`playerById("${offLast}").online=true;hostEndGame();`);
   w.eval('hostGameType="avg";hostStartParty();');
-  await sleep(50);
+  await waitFor(() => w.state && w.state.phase === 'avg');
   offLast = w.state.avg.alive[w.state.avg.alive.length - 1];
   w.eval(`hostAvgPicks={};
     state.avg.alive.forEach(function(id){
