@@ -865,6 +865,170 @@ async function waitFor(cond, timeout = 15000) {
      w.document.getElementById('tvView').hidden
      && w.document.getElementById('entry').style.display !== 'none');
 
+  // ===== 安全加固：冒充拒絕 / token 認領 / 鎖房擋觀戰 / 連線與速率上限 =====
+  w.document.getElementById('myName').value = '主持人測';
+  w.document.getElementById('demoBtn').click();
+  await waitFor(() => w.state && w.state.players.length === 4);
+  w.eval('demoMode=false;state.locked=false;');
+  const fakeConn = peer => ({ peer, sent: [], handlers: {}, closed: false,
+    on(ev, fn) { this.handlers[ev] = fn; },
+    send(m) { this.sent.push(m); },
+    close() { this.closed = true; } });
+  const joinMsg = (id, name, token) => ({ type: 'join',
+    player: { id, name, emoji: '🎉' }, reclaimToken: token || '' });
+  const rejects = c => c.sent.filter(m => m.type === 'reject');
+  const tokenOf = c => (c.sent.filter(m => m.type === 'reclaimToken').pop() || {}).token;
+
+  // 冒充主持人 id（不同名字）拒絕、不進玩家、不綁定
+  let c1 = fakeConn('secPeer1'); w.__c = c1;
+  w.eval('setupHostConn(window.__c);');
+  c1.handlers.data(joinMsg(w.myId, '冒充者'));
+  ok('impersonating host id rejected', rejects(c1).length === 1
+     && w.state.players.length === 4
+     && w.eval('connPlayer["secPeer1"]') === undefined);
+  // 冒充既有玩家 id（不同名字）拒絕
+  const demoId = w.state.players[1].id;
+  c1.handlers.data(joinMsg(demoId, '冒充者二'));
+  ok('impersonating existing player id rejected', rejects(c1).length === 2
+     && w.state.players.length === 4);
+  c1.handlers.close();
+
+  // 正常加入拿到 reclaim token（不進 broadcast state）
+  let cAlice = fakeConn('secAlice1'); w.__c = cAlice;
+  w.eval('setupHostConn(window.__c);');
+  cAlice.handlers.data(joinMsg('aliceSec1', '小安'));
+  const aliceToken1 = tokenOf(cAlice);
+  ok('join issues reclaim token', !!aliceToken1 && aliceToken1.length === 32
+     && !!w.playerById('aliceSec1'));
+  ok('reclaim token not in broadcast state',
+     !JSON.stringify(w.state).includes(aliceToken1));
+  w.eval('playerById("aliceSec1").drinks=7;');
+
+  // 同一連線不能換 id 重新加入、不能改當觀戰
+  cAlice.handlers.data(joinMsg('aliceSec2', '小安二'));
+  cAlice.handlers.data({ type: 'spectate' });
+  ok('bound conn cannot re-join with another id',
+     !w.playerById('aliceSec2') && w.state.players.length === 5
+     && w.eval('connPlayer["secAlice1"]') === 'aliceSec1'
+     && w.eval('!!connSpectator["secAlice1"]') === false);
+
+  // 訊息自帶 id 與綁定不符丟棄；相符/未帶才以綁定 id 處理
+  w.eval(`window.__acts=[];window.__origHandle=handleAction;
+    handleAction=function(pid,msg){window.__acts.push(pid+":"+msg.type);};`);
+  cAlice.handlers.data({ type: 'pick', value: 'rock', id: w.myId });
+  cAlice.handlers.data({ type: 'pick', value: 'rock', pid: demoId });
+  cAlice.handlers.data({ type: 'pick', value: 'rock', id: 'aliceSec1' });
+  cAlice.handlers.data({ type: 'pick', value: 'rock' });
+  ok('action with mismatched msg id dropped',
+     JSON.stringify(w.__acts) === JSON.stringify(['aliceSec1:pick', 'aliceSec1:pick']));
+  w.eval('handleAction=window.__origHandle;');
+
+  // 觀戰者不能冒用玩家 id 加入觀戰、也不能在同一連線改當玩家
+  let cTvBad = fakeConn('secTvBad'); w.__c = cTvBad;
+  w.eval('setupHostConn(window.__c);');
+  cTvBad.handlers.data({ type: 'spectate', id: w.myId });
+  ok('spectate with player id rejected', rejects(cTvBad).length === 1
+     && w.eval('!!connSpectator["secTvBad"]') === false);
+  cTvBad.handlers.close();
+  let cTv = fakeConn('secTv1'); w.__c = cTv;
+  w.eval('setupHostConn(window.__c);');
+  cTv.handlers.data({ type: 'spectate' });
+  cTv.handlers.data(joinMsg('tvAsPlayer', '電視冒充'));
+  ok('spectator conn cannot join as player',
+     !w.playerById('tvAsPlayer') && w.state.players.length === 5
+     && w.eval('connPlayer["secTv1"]') === undefined);
+
+  // 鎖房：新觀戰拒絕並提示、已在觀戰的不踢、新玩家拒絕
+  w.eval('state.locked=true;');
+  let cTv2 = fakeConn('secTv2'); w.__c = cTv2;
+  w.eval('setupHostConn(window.__c);');
+  cTv2.handlers.data({ type: 'spectate' });
+  ok('locked room rejects new spectator',
+     rejects(cTv2).length === 1 && rejects(cTv2)[0].reason.includes('鎖定')
+     && w.eval('!!connSpectator["secTv2"]') === false);
+  cTv2.handlers.close();
+  cTv.sent.length = 0;
+  w.eval('broadcast();');
+  ok('existing spectator kept while locked',
+     w.state.spectatorCount === 1
+     && cTv.sent.some(m => m.type === 'spectateState'));
+  let cNew = fakeConn('secNew1'); w.__c = cNew;
+  w.eval('setupHostConn(window.__c);');
+  cNew.handlers.data(joinMsg('newSec1', '新人'));
+  ok('locked room rejects new player', rejects(cNew).length === 1
+     && !w.playerById('newSec1'));
+  cNew.handlers.close();
+  w.eval('state.locked=false;');
+  cTv.handlers.close();
+
+  // token 認領：離線後無 token / 錯 token 拒絕，正確 token 拿回座位並輪換
+  cAlice.handlers.close();
+  ok('alice offline after disconnect', w.playerById('aliceSec1').online === false);
+  let cNoTok = fakeConn('secAlice2'); w.__c = cNoTok;
+  w.eval('setupHostConn(window.__c);');
+  cNoTok.handlers.data(joinMsg('aliceSecX', '小安'));
+  ok('reclaim without token rejected', rejects(cNoTok).length === 1
+     && rejects(cNoTok)[0].reason.includes('重連憑證')
+     && w.playerById('aliceSec1').online === false && !w.playerById('aliceSecX'));
+  cNoTok.handlers.data(joinMsg('aliceSecX', '小安', 'deadbeefdeadbeefdeadbeefdeadbeef'));
+  ok('reclaim with wrong token rejected', rejects(cNoTok).length === 2
+     && w.playerById('aliceSec1').online === false);
+  cNoTok.handlers.close();
+  // 鎖房時正確 token 仍可認領（舊玩家回來）
+  w.eval('state.locked=true;');
+  let cBack = fakeConn('secAlice3'); w.__c = cBack;
+  w.eval('setupHostConn(window.__c);');
+  cBack.handlers.data(joinMsg('aliceSec9', '小安', aliceToken1));
+  const aliceToken2 = tokenOf(cBack);
+  ok('reclaim with correct token while locked',
+     !!w.playerById('aliceSec9') && w.playerById('aliceSec9').online === true
+     && w.playerById('aliceSec9').drinks === 7 && !w.playerById('aliceSec1'));
+  ok('reclaim rotates token', !!aliceToken2 && aliceToken2 !== aliceToken1);
+  w.eval('state.locked=false;');
+  cBack.handlers.close();
+  // 舊 token 失效、新 token 可用
+  let cOld = fakeConn('secAlice4'); w.__c = cOld;
+  w.eval('setupHostConn(window.__c);');
+  cOld.handlers.data(joinMsg('aliceSecY', '小安', aliceToken1));
+  ok('old token invalid after rotation', rejects(cOld).length === 1
+     && w.playerById('aliceSec9').online === false);
+  cOld.handlers.data(joinMsg('aliceSecY', '小安', aliceToken2));
+  ok('new token reclaims seat', !!w.playerById('aliceSecY')
+     && w.playerById('aliceSecY').online === true
+     && w.playerById('aliceSecY').drinks === 7);
+  cOld.handlers.close();
+
+  // 速率上限：每秒超過 30 則忽略，嚴重超限（>90）斷線
+  let cRate = fakeConn('secRate1'); w.__c = cRate;
+  w.eval('setupHostConn(window.__c);');
+  cRate.handlers.data(joinMsg('rateSec1', '快手'));
+  w.eval(`window.__acts=[];window.__origHandle=handleAction;
+    handleAction=function(pid,msg){window.__acts.push(pid);};`);
+  for (let i = 0; i < 40; i++) cRate.handlers.data({ type: 'pick', value: 'rock' });
+  ok('rate limit caps processed msgs per second',
+     w.__acts.length === w.eval('MSG_RATE_LIMIT') - 1); // join 佔 1 則
+  for (let i = 0; i < 60; i++) cRate.handlers.data({ type: 'pick', value: 'rock' });
+  ok('severe rate abuse disconnects conn', cRate.closed === true
+     && w.eval('conns["secRate1"]') === undefined
+     && w.playerById('rateSec1').online === false);
+  w.eval('handleAction=window.__origHandle;');
+
+  // 連線總數上限：填滿後新連線拒絕並關閉
+  const fillers = [];
+  const curConns = w.eval('Object.keys(conns).length');
+  for (let i = curConns; i < w.eval('MAX_HOST_CONNS'); i++) {
+    const f = fakeConn('secFill' + i); fillers.push(f); w.__c = f;
+    w.eval('setupHostConn(window.__c);');
+  }
+  let cOver = fakeConn('secOver1'); w.__c = cOver;
+  w.eval('setupHostConn(window.__c);');
+  ok('connection cap rejects overflow',
+     rejects(cOver).length === 1 && cOver.closed === true
+     && w.eval('conns["secOver1"]') === undefined);
+  fillers.forEach(f => f.handlers.close());
+  ok('connection cap cleanup', w.eval('Object.keys(conns).length') === curConns);
+  w.eval('hostKick("aliceSecY");hostKick("rateSec1");demoMode=true;hostEndGame();');
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

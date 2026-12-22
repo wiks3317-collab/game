@@ -529,6 +529,12 @@ var myName = "", myEmoji = "🎉", myAvatar = "";
 var role = null;
 var peer = null, hostConn = null;
 var conns = {}, connPlayer = {};
+/* 安全加固（主持人端）：連線/觀戰/座位上限與每連線訊息速率上限 */
+var MAX_HOST_CONNS = 24, MAX_SPECTATORS = 8, MAX_SEATS = 24;
+var MSG_RATE_LIMIT = 30, MSG_RATE_WINDOW_MS = 1000, MSG_RATE_DISCONNECT = 90;
+/* 重連憑證：playerId -> token，只存在主持人本機（不進 broadcast state），
+   客人把自己那份存在自己裝置的 localStorage，離線認領座位時出示。 */
+var hostReclaimTokens = {};
 var state = null;
 var demoMode = false;
 var lastSpinNonce = 0, wheelSig = "", toastTimer = null, lastVibeKey = "";
@@ -562,7 +568,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261221a"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261222a"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -779,6 +785,31 @@ function readProfile(){
   if(!myName){showErr("先取個名字吧，大家才知道你是誰 🎉");$("myName").focus();return false;}
   clearErr();saveProfile();return true;
 }
+/* 重連憑證（客人端）：主持人加入成功時私下發 token，存在自己裝置
+   localStorage（依房間碼分開存）。之後斷線/重整，用同房間碼＋同名字
+   加入時出示，主持人驗證正確才把離線座位（罰酒/積分/遊戲位置）還給你；
+   沒 token 或 token 不對就不能冒名拿別人的座位。 */
+var RECLAIM_KEY="party-reclaim";
+function loadReclaim(room){
+  try{
+    var all=JSON.parse(localStorage.getItem(RECLAIM_KEY)||"{}");
+    var rec=all&&all[room];
+    return (rec&&typeof rec.token==="string"&&rec.token)?rec:null;
+  }catch(e){return null;}
+}
+function saveReclaim(room,name,playerId,token){
+  try{
+    var all=JSON.parse(localStorage.getItem(RECLAIM_KEY)||"{}");
+    if(!all||typeof all!=="object")all={};
+    all[room]={name:name,playerId:playerId,token:token};
+    localStorage.setItem(RECLAIM_KEY,JSON.stringify(all));
+  }catch(e){}
+}
+function reclaimTokenFor(room,name){
+  var rec=loadReclaim(room);
+  /* 只在同房間碼＋同名字時出示，避免把憑證送去別的房間/座位 */
+  return (rec&&normName(rec.name)===normName(name))?rec.token:"";
+}
 function makePlayer(isHost){
   return {id:myId,name:myName,emoji:myEmoji,avatar:myAvatar,color:PCOLORS[0],
           drinks:0,points:0,streak:0,online:true,isHost:!!isHost,isDemo:false};
@@ -818,6 +849,8 @@ function enterGame(){
 /* ============ 主持人房間快照（斷線/重整後恢復） ============
    設計取捨：只存公開 state 與主持人設定，不存私人秘密
    （臥底詞、骰子、國王號碼、終極密碼等 host-local 資料一律不進 localStorage）。
+   例外：重連憑證表（hostReclaimTokens）跟著快照存主持人自己的裝置，
+   房間恢復後客人才能用原 token 認領座位；它從不 broadcast 給任何人。
    恢復時若進行中的遊戲需要秘密，安全降級回大廳（罰酒/積分/玩家保留），不卡死。 */
 var SNAP_KEY="party-host-snapshot", SNAP_V=1, SNAP_TTL=6*60*60*1000, snapTimer=null;
 var SNAP_SECRET_PHASES=["password","undercover","describe","king","quiz","draw","liar","either","avg","idiom","spinning","pickSpin","battle","pokerBomb","oldMaid","heart"];
@@ -832,7 +865,7 @@ function saveSnapshot(){
         liarDicePer:hostLiarDicePer,liarWild:hostLiarWild,penaltyTd:hostPenaltyTd,
         partCount:hostPartCount,designated:hostDesignated,
         customQMode:hostCustomQMode,qCount:hostQCount,qCountMode:hostQCountMode,qPer:hostQPer,bombDice:hostBombDice,session:hostSession,penaltyReturn:hostPenaltyReturn},
-      used:hostUsed};
+      used:hostUsed,tokens:hostReclaimTokens};
     delete snap.state.serverNow;
     try{localStorage.setItem(SNAP_KEY,JSON.stringify(snap));}
     catch(e){ /* 配額不足（頭像太大）：去掉頭像再存一次 */
@@ -901,6 +934,7 @@ function restoreSnapshot(){
       hostCustomQMode=st.customQMode||"bank";hostQCount=st.qCount||10;hostQCountMode=st.qCountMode||"total";hostQPer=st.qPer||1;hostBombDice=st.bombDice||0;
       hostSession=st.session||null;hostPenaltyReturn=st.penaltyReturn||null;state.nextAt=0;state.nextLabel="";
       if(snap.used)hostUsed=snap.used;
+      hostReclaimTokens=(snap.tokens&&typeof snap.tokens==="object")?snap.tokens:{};
       /* 清空秘密（本來就沒存，確保不殘留上一場的） */
       hostPwSecret=0;hostUcWords={};hostUcSpies=[];hostEitherVotes={};
       hostDescWord="";hostKingNums={};hostQuizAnswer=-1;hostDrawWord="";
@@ -946,7 +980,7 @@ $("createBtn").onclick=function(){
     var code=genCode();
     peer=new Peer(PEER_PREFIX+code,{debug:0});watchPeerDisconnect(peer);
     peer.on("open",function(){
-      role="host";demoMode=false;intentionalLeave=false;
+      role="host";demoMode=false;intentionalLeave=false;hostReclaimTokens={};
       state=freshState(code,makePlayer(true));saveProfile(code);
       btn.disabled=false;btn.textContent="開房間";
       enterGame();toast("房間開好了，把房間碼給朋友 🎉");
@@ -961,7 +995,7 @@ $("createBtn").onclick=function(){
 };
 $("demoBtn").onclick=function(){
   if(!readProfile())return;
-  role="host";demoMode=true;
+  role="host";demoMode=true;hostReclaimTokens={};
   state=freshState("試玩",makePlayer(true));
   themeOf(currentTheme).demo.slice(0,3).forEach(function(d,i){
     state.players.push({id:"demo"+i,name:uniqueDemoName(d[0]),emoji:d[1],avatar:"",
@@ -985,7 +1019,8 @@ $("joinBtn").onclick=function(){
   peer.on("open",function(){
     hostConn=peer.connect(PEER_PREFIX+code,{reliable:true});
     hostConn.on("open",function(){
-      hostConn.send({type:"join",player:makePlayer(false)});
+      hostConn.send({type:"join",player:makePlayer(false),
+        reclaimToken:reclaimTokenFor(code,myName)});
     });
     hostConn.on("data",function(msg){
       if(msg.type==="state"){
@@ -1007,6 +1042,9 @@ $("joinBtn").onclick=function(){
           });
         }
         render();
+      }else if(msg.type==="reclaimToken"&&typeof msg.token==="string"&&msg.token){
+        /* 主持人發的重連憑證：存自己裝置，下次同房間同名字回來認領座位 */
+        saveReclaim(String(msg.roomCode||code),myName,String(msg.playerId||myId),msg.token);
       }else if(msg.type==="private"&&msg.kind==="ucWord"){
         myUcWord=String(msg.word||"");myUcRound=msg.round||0;render();
       }else if(msg.type==="private"&&msg.kind==="descWord"){
@@ -1084,11 +1122,90 @@ function remapPlayerId(oldId,newId){
   Object.keys(connPlayer).forEach(function(k){
     if(connPlayer[k]===oldId)connPlayer[k]=newId;
   });
+  if(hostReclaimTokens[oldId]){
+    hostReclaimTokens[newId]=hostReclaimTokens[oldId];
+    delete hostReclaimTokens[oldId];
+  }
 }
+/* 重連憑證產生/比對（主持人本機驗證；token 不進 state、不 broadcast） */
+function genReclaimToken(){
+  try{
+    var buf=new Uint8Array(16);
+    (window.crypto||crypto).getRandomValues(buf);
+    return Array.from(buf).map(function(b){
+      return ("0"+b.toString(16)).slice(-2);}).join("");
+  }catch(e){
+    var s="";
+    for(var i=0;i<32;i++)s+="0123456789abcdef"[Math.floor(Math.random()*16)];
+    return s;
+  }
+}
+function reclaimTokenOk(playerId,token){
+  var stored=hostReclaimTokens[playerId];
+  if(!stored)return false;
+  if(typeof token!=="string"||token.length!==stored.length)return false;
+  var diff=0;
+  for(var i=0;i<stored.length;i++)diff|=stored.charCodeAt(i)^token.charCodeAt(i);
+  return diff===0;
+}
+function cleanupHostConn(conn){
+  var pid=connPlayer[conn.peer];
+  var wasSpectator=!!connSpectator[conn.peer];
+  delete conns[conn.peer];delete connPlayer[conn.peer];delete connSpectator[conn.peer];
+  if(!state)return;
+  if(wasSpectator){
+    state.spectatorCount=spectatorCount();
+    broadcast();render();
+  }
+  var p=pid&&playerById(pid);
+  if(p&&p.online){p.online=false;state.message=p.name+" 離線了。";
+    advanceOffline(pid);broadcast();render();demoAuto();}
+}
+/* 主持人端連線處理（安全加固）：
+   - 身分綁定一次：連線加入玩家或觀戰後不能換 id、不能互換身分，
+     之後所有訊息一律以綁定 id 為準，訊息自帶 id 與綁定不符直接丟棄。
+   - 加入 id 不得與主持人/既有玩家重複（同名同 id 認領座位除外，見下）。
+   - 離線座位認領（同名回來）需出示加入時發的重連 token，錯誤/缺漏拒絕；
+     認領成功輪換新 token，舊 token 立即失效。鎖房時認領仍可（舊玩家回來），
+     但新玩家與新觀戰者一律擋下；已在觀戰的不踢。
+   - 連線總數（玩家+觀戰）與每連線每秒訊息數有上限，超限忽略、嚴重超限斷線。 */
 function setupHostConn(conn){
+  if(Object.keys(conns).length>=MAX_HOST_CONNS){
+    try{conn.send({type:"reject",reason:"房間連線已滿（最多 "+MAX_HOST_CONNS+" 條），請稍後再試。"});}catch(e){}
+    try{if(conn.close)conn.close();}catch(e){}
+    return;
+  }
   conns[conn.peer]=conn;
+  var rate={windowStart:0,count:0};
   conn.on("data",function(msg){
+    if(conns[conn.peer]!==conn)return; /* 已被清理/取代的舊連線 */
+    if(!msg||typeof msg!=="object"||typeof msg.type!=="string")return;
+    var now=Date.now();
+    if(now-rate.windowStart>=MSG_RATE_WINDOW_MS){rate.windowStart=now;rate.count=0;}
+    rate.count++;
+    if(rate.count>MSG_RATE_DISCONNECT){
+      cleanupHostConn(conn);
+      try{if(conn.close)conn.close();}catch(e){}
+      return;
+    }
+    if(rate.count>MSG_RATE_LIMIT)return; /* 超限忽略，不處理 */
+    var boundId=connPlayer[conn.peer]||null;
+    var isSpectator=!!connSpectator[conn.peer];
     if(msg.type==="spectate"){
+      if(boundId||isSpectator)return; /* 身分已綁定，不能換/重複加入 */
+      var claimedId=msg.id||(msg.player&&msg.player.id);
+      if(claimedId&&playerById(String(claimedId))){
+        conn.send({type:"reject",reason:"觀戰不能冒用玩家身分，請用觀戰身分重新加入 📺"});
+        return;
+      }
+      if(state.locked){
+        conn.send({type:"reject",reason:"房間已鎖定，主持人暫時不開放新的觀戰加入 🔒"});
+        return;
+      }
+      if(spectatorCount()>=MAX_SPECTATORS){
+        conn.send({type:"reject",reason:"觀戰台數已滿（最多 "+MAX_SPECTATORS+" 台）📺"});
+        return;
+      }
       /* 電視觀戰：唯讀加入，不進 players、不佔名額，只收公開版 state */
       connSpectator[conn.peer]=true;
       state.spectatorCount=spectatorCount();
@@ -1096,18 +1213,44 @@ function setupHostConn(conn){
       broadcast();render();
       toast("📺 有電視加入觀戰（共 "+state.spectatorCount+" 台）");
     }else if(msg.type==="join"){
+      if(boundId||isSpectator)return; /* 身分已綁定，不能換 id 重新加入 */
       var p=sanitizePlayer(msg.player);
       if(!p||!p.id||!p.name){conn.send({type:"reject",reason:"加入資料有問題，請重新整理再試。"});return;}
-      /* 同名檢查：房間裡已經有人用這個名字（在線上）就擋下 */
-      var sameOnline=state.players.some(function(x){return x.online&&normName(x.name)===normName(p.name);});
-      if(sameOnline){
+      var token=typeof msg.reclaimToken==="string"?msg.reclaimToken:"";
+      var byId=playerById(p.id);
+      /* 認領候選座位：同名離線座位，或同名同 id（快速重連/換裝置接管） */
+      var existing=null;
+      state.players.forEach(function(x){
+        if(!x.isHost&&!x.online&&normName(x.name)===normName(p.name))existing=x;
+      });
+      if(!existing&&byId&&!byId.isHost&&normName(byId.name)===normName(p.name))
+        existing=byId;
+      /* id 與主持人/既有玩家重複、又不是認領自己座位：一律拒絕（防冒充） */
+      if(byId&&byId!==existing){
+        conn.send({type:"reject",reason:"這個玩家身分已經有人用了，請重新整理後再加入。"});
+        return;
+      }
+      var sameOnline=state.players.some(function(x){
+        return x.online&&normName(x.name)===normName(p.name);});
+      if(sameOnline&&!(existing&&existing.online&&reclaimTokenOk(existing.id,token))){
         conn.send({type:"reject",reason:"「"+p.name+"」這個名字已經有人用了，換一個名字再加入吧 🎉"});
         return;
       }
-      /* 同名但離線：視為本人回來，拿回原本的位置和罰酒紀錄 */
-      var existing=null;
-      state.players.forEach(function(x){if(!x.isHost&&!x.online&&normName(x.name)===normName(p.name))existing=x;});
       if(existing){
+        /* 認領座位需 token 正確。座位尚無 token 紀錄（舊版加入/舊快照恢復）
+           時放行一次並補發，之後一律要 token，避免正常重連被鎖死。 */
+        if(hostReclaimTokens[existing.id]&&!reclaimTokenOk(existing.id,token)){
+          conn.send({type:"reject",reason:"「"+p.name+"」是離線玩家的座位，需要原裝置的重連憑證才能拿回。請回原裝置/瀏覽器用同名字加入，或換一個名字以新玩家加入 🎉"});
+          return;
+        }
+        /* 接管：關掉還綁在這個座位上的舊連線 */
+        Object.keys(connPlayer).forEach(function(k){
+          if(connPlayer[k]===existing.id&&conns[k]!==conn){
+            var old=conns[k];
+            delete conns[k];delete connPlayer[k];
+            try{if(old.close)old.close();}catch(e){}
+          }
+        });
         var oldId=existing.id;
         remapPlayerId(oldId,p.id);
         existing=playerById(p.id);
@@ -1120,11 +1263,20 @@ function setupHostConn(conn){
         if(state.players.filter(function(x){return x.online;}).length>=12){
           conn.send({type:"reject",reason:"房間滿了（最多 12 人）。"});return;
         }
+        if(state.players.length>=MAX_SEATS){
+          conn.send({type:"reject",reason:"房間座位已滿，請主持人先移出離線玩家再加入。"});
+          return;
+        }
         p.color=PCOLORS[state.players.length%PCOLORS.length];
         p.drinks=0;p.points=0;p.streak=0;p.online=true;p.isHost=false;p.isDemo=false;
         state.players.push(p);
       }
       connPlayer[conn.peer]=p.id;
+      /* 發/輪換重連憑證：只私下送給這條連線，舊 token 立即失效 */
+      var newToken=genReclaimToken();
+      hostReclaimTokens[p.id]=newToken;
+      try{conn.send({type:"reclaimToken",token:newToken,playerId:p.id,
+        roomCode:state.roomCode});}catch(e){}
       if(state.phase==="undercover"&&hostUcWords[p.id]){
         try{conn.send({type:"private",kind:"ucWord",word:hostUcWords[p.id],round:state.round});}catch(e){}
       }
@@ -1152,22 +1304,14 @@ function setupHostConn(conn){
       state.message=p.name+" 加入了！目前 "+activePlayers().length+" 人。";
       broadcast();render();toast(p.name+" 加入房間 🎉");
     }else{
-      var pid=connPlayer[conn.peer];
-      if(pid)handleAction(pid,msg);
+      if(isSpectator||!boundId)return; /* 觀戰唯讀、未加入者不能操作 */
+      var claimed=msg.id!==undefined?msg.id
+        :(msg.pid!==undefined?msg.pid:msg.playerId);
+      if(claimed!==undefined&&claimed!==boundId)return; /* 冒用他人 id 丟棄 */
+      handleAction(boundId,msg);
     }
   });
-  conn.on("close",function(){
-    var pid=connPlayer[conn.peer];
-    var wasSpectator=!!connSpectator[conn.peer];
-    delete conns[conn.peer];delete connPlayer[conn.peer];delete connSpectator[conn.peer];
-    if(wasSpectator&&state){
-      state.spectatorCount=spectatorCount();
-      broadcast();render();
-    }
-    var p=pid&&playerById(pid);
-    if(p&&p.online){p.online=false;state.message=p.name+" 離線了。";
-      advanceOffline(pid);broadcast();render();demoAuto();}
-  });
+  conn.on("close",function(){cleanupHostConn(conn);});
 }
 function broadcast(){
   if(role!=="host"||demoMode)return;
@@ -1180,6 +1324,7 @@ function broadcast(){
         conns[k].send({type:"spectateState",state:pub});
         return;
       }
+      if(!connPlayer[k])return; /* 未完成加入綁定的連線不收 state */
       /* 客人只收白名單 state（guestStateFor）：秘密結算前不外送，
          每位客人只看得到自己的出招/作答/投票，其餘只給「已完成」佔位 */
       var slim=guestStateFor(connPlayer[k]);
@@ -1200,6 +1345,7 @@ function broadcast(){
 function broadcastStroke(msg){
   if(role!=="host"||demoMode)return;
   Object.keys(conns).forEach(function(k){
+    if(!connPlayer[k]&&!connSpectator[k])return; /* 未綁定連線不收 */
     try{conns[k].send(msg);}catch(e){}
   });
 }
@@ -1882,7 +2028,7 @@ function paintDrawCanvas(){
 }
 function sendAction(msg){
   if(role==="host")handleAction(myId,msg);
-  else if(hostConn&&hostConn.open)hostConn.send(msg);
+  else if(hostConn&&hostConn.open){msg.id=myId;hostConn.send(msg);}
 }
 function inviteUrl(){
   var code=state?state.roomCode:"";
@@ -1939,7 +2085,7 @@ $("copyCodeBtn").onclick=function(){
   }else toast("房間碼是 "+code);
 };
 function leaveToEntry(){
-  peer=null;hostConn=null;conns={};connPlayer={};connSpectator={};
+  peer=null;hostConn=null;conns={};connPlayer={};connSpectator={};hostReclaimTokens={};
   state=null;role=null;demoMode=false;tvConnected=false;tvStatusMsg="";
   wheelSig="";lastSpinNonce=0;sfxPrev=null;SFX.cancelCountdown();
   document.body.classList.remove("in-room");
@@ -4105,6 +4251,7 @@ function hostKick(id){
     }
   });
   state.players=state.players.filter(function(p){return p.id!==id;});
+  delete hostReclaimTokens[id]; /* 被移出者的重連憑證作廢 */
   broadcast();render();
 }
 function hostCheers(){
@@ -4631,7 +4778,7 @@ function renderPanel(){
         +'<button class="btn-ghost resetDrinksBtn">記錄歸零</button>'
         +'<button class="btn-ghost" id="lockBtn">'
         +(state.locked?"🔓 解除鎖房":"🔒 鎖定房間")+"</button></div>"
-        +(state.locked?'<p class="hint">房間已鎖定：新玩家不能加入，離線的舊玩家仍可同名回來。</p>':"");
+        +(state.locked?'<p class="hint">房間已鎖定：新玩家與新觀戰不能加入（已在觀戰的不受影響），離線的舊玩家仍可用原裝置同名回來認領座位。</p>':"");
     }else{
       html+='<h2>'+themeOf(state.theme||currentTheme).emoji+' 等主持人開始</h2><p class="hint">你已經在房間裡了（目前 '+activePlayers().length+' 人）。遊戲開始時在你的手機上操作。</p>'
         +'<p class="hint" style="margin-top:10px;">本輪設定：<b style="color:var(--gold)">'+esc(settingsSummary())+"</b></p>"
@@ -5744,7 +5891,7 @@ function renderPanel(){
   var lkBtn=$("lockBtn");
   if(lkBtn)lkBtn.onclick=function(){
     state.locked=!state.locked;
-    state.message=state.locked?"房間已鎖定 🔒 新玩家不能加入":"房間解除鎖定 🔓";
+    state.message=state.locked?"房間已鎖定 🔒 新玩家與新觀戰不能加入":"房間解除鎖定 🔓";
     broadcast();render();
   };
   var nb=$("nextBattleBtn");if(nb)nb.onclick=hostNextBattle;

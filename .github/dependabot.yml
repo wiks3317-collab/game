@@ -1,0 +1,22 @@
+# Dependabot：每週檢查更新，開 PR 供人工確認後合併（不會自動合併）。
+# game 的 npm 相依只有 tests/package.json（jsdom，僅測試用）；根目錄無 package.json。
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/tests"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"
