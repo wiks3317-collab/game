@@ -2,5 +2,5 @@
   "name": "party-game-tests",
   "private": true,
   "scripts": { "test": "node game.test.js" },
-  "devDependencies": { "jsdom": "^25.0.0" }
+  "devDependencies": { "jsdom": "^31.3.0" }
 }
