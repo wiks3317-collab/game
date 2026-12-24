@@ -568,7 +568,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261224c"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261224d"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -2234,9 +2234,6 @@ function judgeBattle(){
   }else if(isTeamMode(mode)){
     var totals={red:0,blue:0};
     ids.forEach(function(id){totals[state.teams[id]]+=state.picks[id]||0;});
-    if(mode==="team"&&!state.pointsAwarded){
-      ids.forEach(function(id){var p=playerById(id);if(p)p.points=(p.points||0)+(state.picks[id]||0);});
-    }
     state.pointsAwarded=true;
     var unit=mode==="team"?" 下":mode==="teamDice"?" 點":" ms";
     if(totals.red===totals.blue){
@@ -2246,11 +2243,10 @@ function judgeBattle(){
     var loseTeam=mode==="teamReaction"
       ?(totals.red>totals.blue?"red":"blue")
       :(totals.red<totals.blue?"red":"blue");
-    if(mode!=="team"){
-      ids.forEach(function(id){
-        if(state.teams[id]!==loseTeam){var p=playerById(id);if(p)p.points=(p.points||0)+2;}
-      });
-    }
+    /* 勝隊每人 +2（連點數不再原值加積分，避免量級洗掉積分榜） */
+    ids.forEach(function(id){
+      if(state.teams[id]!==loseTeam){var p=playerById(id);if(p)p.points=(p.points||0)+2;}
+    });
     finishBattle(ids.filter(function(id){return state.teams[id]===loseTeam;}),
       (loseTeam==="red"?"🔴 紅隊":"🔵 藍隊")+"輸了（紅 "+totals.red+unit
       +" vs 藍 "+totals.blue+unit+"），全隊受罰！");

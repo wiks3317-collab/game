@@ -233,6 +233,20 @@ async function waitFor(cond, timeout = 15000) {
      && w.state.losers.length === blues.length);
   w.eval('hostNextRound();');
 
+  // 團體連點：勝隊每人 +2，連點數不原值加積分
+  w.eval('hostGameType="team";hostStartParty();');
+  await waitFor(() => w.state && w.state.phase === 'battle');
+  const beforePts = {};
+  w.state.players.forEach(pl => beforePts[pl.id] = pl.points || 0);
+  w.eval(`state.selectedIds.forEach(function(id){
+    state.picks[id]=state.teams[id]==="red"?80:30;});judgeBattle();`);
+  ok('team tap winners +2 only', w.state.phase === 'battleResult'
+     && w.state.selectedIds.every(id => {
+       const pl = w.state.players.find(x => x.id === id);
+       const d = (pl.points || 0) - beforePts[id];
+       return w.state.teams[id] === 'red' ? d === 2 : d === 0;
+     }));
+  w.eval('hostNextRound();');
 
   // 首頁小遊戲區存在
   ok('mini games grid exists', !!w.document.getElementById('miniGrid')
