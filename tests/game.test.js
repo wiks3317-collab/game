@@ -1029,6 +1029,30 @@ async function waitFor(cond, timeout = 15000) {
   ok('connection cap cleanup', w.eval('Object.keys(conns).length') === curConns);
   w.eval('hostKick("aliceSecY");hostKick("rateSec1");demoMode=true;hostEndGame();');
 
+  // 懲罰卡完成後接續下一輪：phase 必須從 card 切回各遊戲
+  // （either/quiz/describe/draw/liar 曾漏設 phase，畫面卡在題目卡）
+  w.eval(`demoMode=false;role="host";
+    state.selectedIds=state.players.filter(p=>p.online).map(p=>p.id);
+    state.phase="card";state.either={q:null,stage:"result",total:0,round:1,votedIds:[],result:{},authorId:null};
+    hostEitherNext();`);
+  ok('penalty return restores either phase', w.state.phase === 'either');
+  w.eval(`state.phase="card";state.quiz={round:1,total:0,stage:"result",answers:{},result:{}};
+    hostQuizNext();`);
+  ok('penalty return restores quiz phase', w.state.phase === 'quiz');
+  w.eval(`state.phase="card";state.desc={order:state.selectedIds.slice(),idx:0};
+    startDescribeRound();`);
+  ok('penalty return restores describe phase', w.state.phase === 'describe');
+  w.eval(`state.phase="card";state.draw={order:state.selectedIds.slice(),idx:0};
+    startDrawRound();`);
+  ok('penalty return restores draw phase', w.state.phase === 'draw');
+  w.eval(`state.phase="card";
+    state.liar={alive:state.selectedIds.slice(),order:state.selectedIds.slice(),
+      diceCount:{},wild:false,turn:0,bid:{},stage:"reveal",revealed:{},round:1};
+    state.selectedIds.forEach(id=>state.liar.diceCount[id]=5);
+    liarRoll(state.selectedIds[0]);`);
+  ok('penalty return restores liar phase', w.state.phase === 'liar');
+  w.eval('demoMode=true;hostEndGame();');
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

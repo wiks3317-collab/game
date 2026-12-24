@@ -568,7 +568,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261224b"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261224c"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -2552,6 +2552,7 @@ function startDescribeRound(){
   var describerId=d.order[d.idx%d.order.length];
   hostDescWord=pickUnused(DESCRIBE_WORDS,"desc");
   d.describerId=describerId;d.guesses=[];d.solvedBy=null;d.revealed=null;
+  state.phase="describe";
   d.endsAt=Date.now()+60000;
   sendPrivate(describerId,{type:"private",kind:"descWord",word:hostDescWord});
   if(describerId===myId)myDescWord=hostDescWord;
@@ -2663,6 +2664,7 @@ function hostEitherNext(){
     e.q=pickUnused(EITHER_QS,"either");e.authorId=null;
   }
   e.stage="vote";e.votedIds=[];e.result=null;e.round++;
+  state.phase="either";
   state.message="二選一第 "+e.round+(e.total?"/"+e.total:"")+" 題！同時選邊，少數派喝 🍺";
   broadcast();render();demoAuto();
 }
@@ -3275,6 +3277,7 @@ function hostQuizNext(){
     submittedIds:prev?prev.submittedIds:[],submitCount:prev?prev.submitCount:0,
     authorId:item.pid,q:item.q,
     opts:opts.map(function(o){return o.t;}),stage:"answer",answers:{},result:null};
+  state.phase="quiz";
   state.message="冷知識搶答第 "+state.quiz.round
     +(state.quiz.total?"/"+state.quiz.total:"")+" 題！答錯喝 1 🍺，最快答對 +3 ⭐";
   broadcast();render();demoAuto();
@@ -3327,6 +3330,7 @@ function startDrawRound(){
   var drawerId=d.order[d.idx%d.order.length];
   hostDrawWord=pickUnused(DESCRIBE_WORDS,"draw");
   d.drawerId=drawerId;d.strokes=[];d.guesses=[];d.solvedBy=null;d.revealed=null;
+  state.phase="draw";
   d.endsAt=Date.now()+90000;
   sendPrivate(drawerId,{type:"private",kind:"drawWord",word:hostDrawWord});
   if(drawerId===myId)myDrawWord=hostDrawWord;
@@ -3483,6 +3487,7 @@ function liarRoll(starterId){
   });
   if(hostLiarDice[myId])myLiarDice=hostLiarDice[myId];
   li.bid=null;li.stage="bid";li.revealed=null;
+  state.phase="liar";
   li.turn=li.order.indexOf(starterId);
   if(li.turn<0)li.turn=0;
   state.message="吹牛大王第 "+li.round+" 局：每人 "+li.diceCount[li.alive[0]]+" 顆骰子搖好了（1 "+(li.wild?"是":"不是")+"萬用牌），"
