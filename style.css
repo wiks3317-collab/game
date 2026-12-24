@@ -391,3 +391,183 @@
   .heart-top .hand-card .pc-suit{font-size:32px;}
   .heartSlapBtn{min-height:84px;font-size:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:manipulation;-webkit-user-select:none;user-select:none;}
   .heartSlapBtn small{font-size:13px;font-weight:700;opacity:.9;}
+
+  /* ============================================================
+     6 風格切換器（2026-12-24，token 移植自 LifeHub app.css 風格區塊）
+     html[data-style] + html[data-theme]，預設 minimal/dark＝原 Notion 深色。
+     分工：12 節日主題（applyTheme inline 變數 --bg/--panel/--gold/--glow/
+     --accent1/2 等）保留為氛圍與強調色層，不被風格覆寫；風格只管介面
+     token（--st-*）、形狀（圓角/邊框/陰影）與背景質感。淺色模式改用
+     風格底色，節日光暈/金色/強調色仍在。字體一律 Noto Sans TC。
+     ============================================================ */
+  :root[data-style]{
+    --notion-primary:var(--st-accent);
+    --canvas:var(--st-paper); --surface:color-mix(in srgb,var(--st-paper) 86%,var(--st-accent-soft));
+    --surface-soft:color-mix(in srgb,var(--st-paper) 92%,var(--st-accent-soft));
+    --hairline:var(--st-paper-line); --charcoal:var(--st-paper-ink);
+    --slate:var(--st-paper-muted); --card:var(--st-paper); --cardink:var(--st-paper-ink);
+    --notion-ink:var(--st-paper-ink);
+  }
+  :root[data-theme=dark]{color-scheme:dark; --hairline-on-dark:var(--st-hairline-dark);}
+  :root[data-theme=light]{color-scheme:light;
+    --ink:var(--st-text); --text-muted:var(--st-muted);
+    --card-bg:var(--st-panel); --surface-muted:var(--st-soft); --border:var(--st-line);
+    --hairline-on-dark:var(--st-line);
+    --surface-on-dark:var(--st-soft); --surface-on-dark-2:var(--st-accent-soft);
+    --notion-dark:var(--st-soft);
+  }
+  :root[data-theme=light] body{
+    background:
+      radial-gradient(1100px 520px at 50% -120px, color-mix(in srgb,var(--glow1) 26%,transparent) 0%, transparent 60%),
+      radial-gradient(800px 500px at 110% 30%, var(--glow2) 0%, transparent 55%),
+      linear-gradient(180deg,var(--st-bg) 0%,var(--st-soft) 100%);
+  }
+  :root[data-theme=light] input[type=text],:root[data-theme=light] select,
+  :root[data-theme=light] .roomcode,:root[data-theme=light] .keypad-display,
+  :root[data-theme=light] .physical-task,:root[data-theme=light] .battle-row{
+    background:var(--st-soft);color:var(--st-text);}
+  :root[data-theme=light] .panel{
+    background:linear-gradient(180deg,var(--st-panel),var(--st-soft));
+    border-color:var(--st-line);box-shadow:var(--st-shadow);}
+  :root[data-theme=light] .err{color:#8f1220;}
+  :root[data-theme=light] .bulb::before{background:rgba(0,0,0,.22);}
+  .panel{box-shadow:var(--st-shadow,0 1px 2px rgba(0,0,0,.18),0 8px 24px rgba(0,0,0,.20));}
+
+  /* 切換器 UI：固定頂欄右上，手機 44px 觸控目標；電視觀戰隱藏 */
+  .style-switcher{position:fixed;z-index:65;
+    top:max(10px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));}
+  body.tv-mode .style-switcher{display:none;}
+  .style-toggle-btn{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
+    display:grid;place-items:center;border-radius:var(--radius-md);
+    background:var(--st-panel,#202020);color:var(--st-accent,#9b8cf0);
+    border:1px solid var(--st-line,#37352f);box-shadow:var(--st-shadow,0 2px 8px rgba(0,0,0,.25));}
+  .style-menu{position:absolute;top:calc(100% + 8px);right:0;width:216px;max-width:calc(100vw - 24px);
+    max-height:calc(100dvh - 80px);overflow-y:auto;padding:8px;
+    background:var(--st-panel,#202020);color:var(--st-text,#e8e6e3);
+    border:1px solid var(--st-line,#37352f);border-radius:var(--radius-lg);
+    box-shadow:0 18px 44px rgba(0,0,0,.30);}
+  .style-menu[hidden]{display:none!important;}
+  .style-option{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;
+    padding:7px 10px;border:1.5px solid transparent;background:transparent;
+    color:var(--st-text,#e8e6e3);font-size:14px;font-weight:700;text-align:left;
+    cursor:pointer;border-radius:var(--radius-md);box-shadow:none;}
+  .style-option:hover{background:var(--st-soft,#232323);}
+  .style-option[aria-checked=true]{border-color:var(--st-accent);background:var(--st-accent-soft);}
+  .style-theme-option{border-top:1px solid var(--st-line,#37352f);margin-top:6px;padding-top:12px;}
+  .style-swatch{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;font-size:16px;}
+  .sw-cute{background:linear-gradient(140deg,#ffe3ee,#fff0d9);border-radius:42% 58% 55% 45%/48% 42% 58% 52%;}
+  .sw-tech{background:#0f1011;border:1px solid #5e6ad2;border-radius:3px;box-shadow:0 0 8px rgba(94,106,210,.7);}
+  .sw-literary{background:#fbf9f4;border:1px solid #dddddd;border-radius:2px;}
+  .sw-industrial{background:repeating-linear-gradient(45deg,#000 0 6px,#f59e0b 6px 12px);border:2px solid #000;border-radius:0;}
+  .sw-minimal{background:#f6f5f4;border:1px solid #e5e3df;border-radius:8px;}
+  .sw-retro{background:radial-gradient(circle,#006241 2.2px,transparent 2.6px) 0 0/11px 11px,#f2f0eb;border:2px solid #c9bfa8;border-radius:10px;}
+  .sw-theme{background:var(--st-soft,#232323);border:1px solid var(--st-line,#37352f);border-radius:50%;}
+
+  /* ---------- 可愛風 cute：粉彩（LifeHub cute token） ---------- */
+  :root[data-style=cute]{--st-bg:#fff7f3;--st-panel:#ffffff;--st-soft:#fff1f5;--st-text:#59404f;
+    --st-muted:#7d5f70;--st-line:#f3d9e2;--st-accent:#c2255c;--st-accent-soft:#ffe3ee;
+    --st-paper:#fffdfb;--st-paper-ink:#59404f;--st-paper-line:#f3d9e2;--st-paper-muted:#7d5f70;
+    --st-hairline-dark:rgba(247,143,179,.38);
+    --st-shadow:0 2px 6px rgba(194,37,92,.07),0 12px 28px rgba(194,37,92,.12);
+    --radius-xs:8px;--radius-sm:12px;--radius-md:16px;--radius-lg:22px;--radius-xl:26px;}
+  :root[data-style=cute][data-theme=dark]{--st-bg:#2b2430;--st-panel:#372f3d;--st-soft:#3e3547;
+    --st-text:#f6e8ef;--st-muted:#c9aec0;--st-line:#4d4056;--st-accent:#f28bb4;--st-accent-soft:#4a3049;
+    --st-shadow:0 2px 6px rgba(0,0,0,.25),0 12px 28px rgba(0,0,0,.35);}
+  :root[data-style=cute] button{border-radius:999px;}
+  :root[data-style=cute] .seg button,:root[data-style=cute] .mode-grid button,
+  :root[data-style=cute] .style-option{border-radius:16px;}
+  :root[data-style=cute] .panel{border-width:1.5px;}
+  :root[data-style=cute][data-theme=dark] body{background:
+    radial-gradient(circle at 12% 0%,rgba(247,143,179,.16),transparent 34rem),
+    radial-gradient(circle at 95% 8%,rgba(195,166,232,.14),transparent 30rem),
+    radial-gradient(1100px 520px at 50% -120px,var(--glow1) 0%,transparent 60%),
+    linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);}
+
+  /* ---------- 科技風 tech ← Linear：近黑、髮絲線、薰衣草強調（恆深色） ---------- */
+  :root[data-style=tech]{--st-bg:#010102;--st-panel:#0f1011;--st-soft:#141516;--st-text:#f7f8f8;
+    --st-muted:#9ba1ab;--st-line:#23252a;--st-accent:#828fff;--st-accent-soft:#1b1e33;
+    --st-paper:#141516;--st-paper-ink:#f7f8f8;--st-paper-line:#23252a;--st-paper-muted:#9ba1ab;
+    --st-hairline-dark:#2a2c33;
+    --st-shadow:0 0 0 1px rgba(255,255,255,.04),0 12px 32px rgba(0,0,0,.55);
+    --radius-xs:3px;--radius-sm:4px;--radius-md:6px;--radius-lg:8px;--radius-xl:10px;}
+  :root[data-style=tech][data-theme=dark]{--st-bg:#000000;--st-panel:#0a0a0b;--st-soft:#101012;--st-line:#1c1d21;}
+  :root[data-style=tech][data-theme=light]{color-scheme:dark;
+    --ink:#f7f8f8;--text-muted:#9ba1ab;--card-bg:#0f1011;--surface-muted:#141516;
+    --border:#23252a;--hairline-on-dark:#2a2c33;--surface-on-dark:#141516;--surface-on-dark-2:#1b1e33;}
+  :root[data-style=tech] body{background:
+    linear-gradient(rgba(130,143,255,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(130,143,255,.045) 1px,transparent 1px),
+    radial-gradient(1100px 520px at 50% -120px,color-mix(in srgb,var(--glow1) 55%,transparent) 0%,transparent 60%),
+    linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
+    background-size:36px 36px,36px 36px,auto,auto;}
+  :root[data-style=tech] h1,:root[data-style=tech] h2{letter-spacing:-.02em;}
+  :root[data-style=tech] .kicker{letter-spacing:.18em;color:var(--st-accent);}
+  :root[data-style=tech] ::selection{background:#5e6ad2;color:#fff;}
+
+  /* ---------- 文青風 literary ← Airbnb+Pinterest：暖白、髮絲線、藥丸按鈕 ---------- */
+  :root[data-style=literary]{--st-bg:#fbf9f4;--st-panel:#ffffff;--st-soft:#f7f7f7;--st-text:#222222;
+    --st-muted:#6a6a6a;--st-line:#dddddd;--st-accent:#c13515;--st-accent-soft:#fdeee9;
+    --st-paper:#ffffff;--st-paper-ink:#222222;--st-paper-line:#dddddd;--st-paper-muted:#6a6a6a;
+    --st-hairline-dark:rgba(255,138,112,.34);
+    --st-shadow:0 2px 8px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.08);
+    --radius-xs:4px;--radius-sm:8px;--radius-md:10px;--radius-lg:14px;--radius-xl:18px;}
+  :root[data-style=literary][data-theme=dark]{--st-bg:#262622;--st-panel:#2e2e2a;--st-soft:#33332e;
+    --st-text:#f6f6f3;--st-muted:#b8b8b0;--st-line:#45453f;--st-accent:#ff8a70;--st-accent-soft:#453029;
+    --st-shadow:0 2px 8px rgba(0,0,0,.35);}
+  :root[data-style=literary] button{border-radius:999px;letter-spacing:.02em;}
+  :root[data-style=literary] .seg button,:root[data-style=literary] .mode-grid button,
+  :root[data-style=literary] .style-option{border-radius:12px;}
+  :root[data-style=literary] .kicker{letter-spacing:.32em;}
+
+  /* ---------- 工業風 industrial ← SpaceX：黑白、粗框、警戒條、寬字距 ---------- */
+  :root[data-style=industrial]{--st-bg:#f0f0fa;--st-panel:#ffffff;--st-soft:#f0f0fa;--st-text:#000000;
+    --st-muted:#5a5a5f;--st-line:#000000;--st-accent:#000000;--st-accent-soft:#e6e6f2;
+    --st-paper:#ffffff;--st-paper-ink:#000000;--st-paper-line:#000000;--st-paper-muted:#5a5a5f;
+    --st-hairline-dark:rgba(255,255,255,.55);
+    --st-shadow:5px 5px 0 rgba(0,0,0,.85);
+    --radius-xs:0;--radius-sm:0;--radius-md:0;--radius-lg:0;--radius-xl:0;}
+  :root[data-style=industrial][data-theme=dark]{--st-bg:#000000;--st-panel:#0a0a0a;--st-soft:#141416;
+    --st-text:#ffffff;--st-muted:#b8b8c0;--st-line:#ffffff;--st-accent:#ffffff;--st-accent-soft:#232327;
+    --st-shadow:5px 5px 0 rgba(255,255,255,.35);}
+  :root[data-style=industrial] .panel{position:relative;border-width:2.5px;}
+  :root[data-style=industrial] .panel::before{content:"";position:absolute;top:0;left:0;right:0;height:8px;
+    background:repeating-linear-gradient(45deg,#000 0 10px,#f59e0b 10px 20px);pointer-events:none;}
+  :root[data-style=industrial][data-theme=dark] .panel::before{
+    background:repeating-linear-gradient(45deg,#fff 0 10px,#f59e0b 10px 20px);}
+  :root[data-style=industrial] button{border-radius:32px;border-width:2px;
+    letter-spacing:.08em;text-transform:uppercase;}
+  :root[data-style=industrial] .seg button,:root[data-style=industrial] .mode-grid button,
+  :root[data-style=industrial] .style-option,:root[data-style=industrial] .style-toggle-btn{border-radius:0;}
+  :root[data-style=industrial] .kicker{letter-spacing:.34em;}
+  :root[data-style=industrial] ::selection{background:#f59e0b;color:#000;}
+
+  /* ---------- 極簡風 minimal ← Notion（無粉色）：暖白紙感、炭灰、Notion 紫 ---------- */
+  :root[data-style=minimal]{--st-bg:#f6f5f4;--st-panel:#ffffff;--st-soft:#fafaf9;--st-text:#37352f;
+    --st-muted:#5d5b54;--st-line:#e5e3df;--st-accent:#5645d4;--st-accent-soft:#eeebfa;
+    --st-paper:#ffffff;--st-paper-ink:#37352f;--st-paper-line:#e5e3df;--st-paper-muted:#5d5b54;
+    --st-hairline-dark:rgba(255,255,255,.16);
+    --st-shadow:0 1px 2px rgba(55,53,47,.05),0 4px 12px rgba(55,53,47,.06);
+    --radius-xs:4px;--radius-sm:6px;--radius-md:8px;--radius-lg:12px;--radius-xl:16px;}
+  :root[data-style=minimal][data-theme=dark]{--st-bg:#191919;--st-panel:#202020;--st-soft:#232323;
+    --st-text:#e8e6e3;--st-muted:#a8a29e;--st-line:#37352f;--st-accent:#9b8cf0;--st-accent-soft:#2e2a45;
+    --st-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 24px rgba(0,0,0,.20);}
+
+  /* ---------- 復古風 retro ← Starbucks：奶油底、招牌綠、金色點綴、圓點質感 ---------- */
+  :root[data-style=retro]{--st-bg:#f2f0eb;--st-panel:#fffdf8;--st-soft:#edebe9;--st-text:#2e2a24;
+    --st-muted:#6b6252;--st-line:#c9bfa8;--st-accent:#006241;--st-accent-soft:#e2efe7;
+    --st-paper:#fffdf8;--st-paper-ink:#2e2a24;--st-paper-line:#c9bfa8;--st-paper-muted:#6b6252;
+    --st-hairline-dark:rgba(203,162,88,.40);
+    --st-shadow:4px 4px 0 rgba(0,98,65,.30);
+    --radius-xs:6px;--radius-sm:10px;--radius-md:12px;--radius-lg:18px;--radius-xl:22px;}
+  :root[data-style=retro][data-theme=dark]{--st-bg:#1e2420;--st-panel:#28302a;--st-soft:#313b33;
+    --st-text:#f2f0eb;--st-muted:#b8bfae;--st-line:#4d5a4f;--st-accent:#8fd0ae;--st-accent-soft:#2c4436;
+    --st-shadow:4px 4px 0 rgba(0,0,0,.45);}
+  :root[data-style=retro] .panel{border-width:2px;}
+  :root[data-style=retro] button{border-radius:12px;border-width:2px;}
+  :root[data-style=retro] .kicker{color:#a07c2c;}
+  :root[data-style=retro][data-theme=dark] .kicker{color:#cba258;}
+  :root[data-style=retro][data-theme=dark] body{background:
+    radial-gradient(circle,rgba(203,162,88,.16) 2px,transparent 2.6px) 0 0/22px 22px,
+    radial-gradient(1100px 520px at 50% -120px,var(--glow1) 0%,transparent 60%),
+    linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);}
+  :root[data-style=retro] ::selection{background:#cba258;color:#2e2a24;}

@@ -568,7 +568,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261222b"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261224a"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -6446,4 +6446,44 @@ document.addEventListener("keydown",function(e){
     if(waited<15000)setTimeout(waitPeer,200);
     else showTvScreen("連線元件載入失敗，請檢查網路後重新整理 📺");
   })();
+})();
+
+/* ============ 6 風格切換器（html[data-style]+data-theme，移植自 LifeHub） ============
+   只改介面風格 token，不碰節日主題（applyTheme 的 inline 變數）與遊戲邏輯。 */
+(function(){
+  var STYLES=["cute","tech","literary","industrial","minimal","retro"];
+  var toggle=document.getElementById("styleToggle"),menu=document.getElementById("styleMenu");
+  if(!toggle||!menu)return;
+  function applyStyle(style,theme){
+    if(STYLES.indexOf(style)<0)style="minimal";
+    if(theme!=="light"&&theme!=="dark")theme="dark";
+    document.documentElement.dataset.style=style;
+    document.documentElement.dataset.theme=theme;
+    try{localStorage.setItem("game-style",style);localStorage.setItem("game-theme",theme);}catch(e){}
+    var opts=menu.querySelectorAll("[data-style-option]");
+    for(var i=0;i<opts.length;i++)opts[i].setAttribute("aria-checked",String(opts[i].getAttribute("data-style-option")===style));
+    var lab=document.getElementById("styleThemeLabel");
+    if(lab)lab.textContent=theme==="dark"?"深色模式":"淺色模式";
+  }
+  applyStyle(document.documentElement.dataset.style,document.documentElement.dataset.theme);
+  function closeMenu(){menu.hidden=true;toggle.setAttribute("aria-expanded","false");}
+  toggle.addEventListener("click",function(e){
+    e.stopPropagation();
+    var open=menu.hidden;menu.hidden=!open;
+    toggle.setAttribute("aria-expanded",String(open));
+  });
+  menu.addEventListener("click",function(e){
+    var b=e.target.closest?e.target.closest("[data-style-option]"):null;
+    if(b){applyStyle(b.getAttribute("data-style-option"),document.documentElement.dataset.theme);closeMenu();return;}
+    if(e.target.closest&&e.target.closest("#styleThemeToggle")){
+      applyStyle(document.documentElement.dataset.style,
+        document.documentElement.dataset.theme==="dark"?"light":"dark");
+    }
+  });
+  document.addEventListener("click",function(e){
+    if(!menu.hidden&&!(e.target.closest&&e.target.closest(".style-switcher")))closeMenu();
+  });
+  document.addEventListener("keydown",function(e){
+    if(e.key==="Escape"&&!menu.hidden){closeMenu();toggle.focus();}
+  });
 })();
