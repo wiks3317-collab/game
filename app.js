@@ -558,6 +558,17 @@ var hostAutoTimer = null, hostAutoToken = 0, AUTO_NEXT_MS = 3500; /* 結算停�
 /* 本機互動暫存（不進 state） */
 var chooseSel = {key:"",type:"truth"};
 var pickLevelSel = {key:"",level:2}; /* 出題官本機選的尺度上限 */
+var pickCatSel = "all"; /* 出題官本機選的題目分類篩選 */
+var Q_CATS = [["all","全部","🎲"],["感情","感情","💘"],["爆料","爆料","😈"],["搞笑","搞笑","🤣"],["日常","日常","🌿"],["刺激","刺激","🔥"]];
+function questionCat(q){
+  if(q[3])return q[3];
+  var s=q[0];
+  if(/另一半|前任|心動|告白|理想型|情人|十指|情歌|情話/.test(s))return "感情";
+  if(/性感|相簿|搜尋|私訊|限時/.test(s))return "刺激";
+  if(/秘密|丟臉|糗|說謊|黑歷史/.test(s))return "爆料";
+  if(/模仿|唱|跳|學|喊|演/.test(s))return "搞笑";
+  return "日常";
+}
 var myUcWord = "", myUcRound = 0; /* 臥底：主持人私下發給我的詞 */
 var hostPwSecret = 0, hostUcWords = {}, hostUcSpies = []; /* 主持人本機秘密，不進 state */
 var hostEitherVotes = {}, hostDescWord = "", hostDescTimer = null, hostKingNums = {};
@@ -568,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261225a"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261225b"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -5006,7 +5017,7 @@ function renderPanel(){
     if(iAmPicker){
       var bank=bankOf(tch.type),used=usedOf(tch.type);
       var pk2=state.round+"-"+state.spinNonce+"-"+targetId;
-      if(pickLevelSel.key!==pk2)pickLevelSel={key:pk2,level:2};
+      if(pickLevelSel.key!==pk2){pickLevelSel={key:pk2,level:2};pickCatSel="all";}
       html+='<label class="lab">😈 你決定尺度上限</label><div class="seg seg-3 level-seg">'
         +[1,2,3].map(function(lv){
             return '<button data-picklevel="'+lv+'" class="'+(pickLevelSel.level===lv?"sel":"")+'">'
@@ -5015,15 +5026,29 @@ function renderPanel(){
           }).join("")+"</div>"
         +'<p class="hint">挑一題給 <b style="color:var(--gold)">'+esc(target.name)
         +"</b>（只能挑尺度上限以內的題），或在最下面自己寫一題：</p>"
+        +'<div class="seg seg-3 cat-seg">'
+        +Q_CATS.map(function(c){
+            var n=bank.filter(function(q){
+              return q[1]<=pickLevelSel.level&&(!q[2]||q[2]===(state.theme||currentTheme))
+                &&(c[0]==="all"||questionCat(q)===c[0]);
+            }).length;
+            return '<button data-pickcat="'+c[0]+'" class="'+(pickCatSel===c[0]?"sel":"")+'">'
+              +c[2]+" "+c[1]+" "+n+"</button>";
+          }).join("")+"</div>"
         +'<div class="qbank">'
         +bank.map(function(q,ix){
             if(q[1]>pickLevelSel.level)return "";
+            if(pickCatSel!=="all"&&questionCat(q)!==pickCatSel)return "";
             if(q[2]&&q[2]!==(state.theme||currentTheme))return "";
             var isUsed=used.indexOf(ix)>=0;
             return '<button data-pickq="'+ix+'" '+(isUsed?"disabled":"")+">"
               +LEVELS[q[1]].icon+" "+esc(q[0])
               +(isUsed?' <span class="used-tag">（已用過）</span>':"")+"</button>";
           }).join("")+"</div>"
+        +(bank.some(function(q){return q[1]<=pickLevelSel.level
+            &&(pickCatSel==="all"||questionCat(q)===pickCatSel)
+            &&(!q[2]||q[2]===(state.theme||currentTheme));})
+          ?"":'<p class="hint">這個分類在目前尺度下沒有題目，換個分類或拉高尺度上限。</p>')
         +'<label class="lab">✍️ 或自己出題</label>'
         +'<input type="text" id="customQ" aria-label="自訂題目" maxlength="80" placeholder="寫一題給 '+esc(target.name)+'…" autocomplete="off">'
         +'<button class="btn-red big-btn" id="customQBtn">送出自訂題目</button>';
@@ -5902,6 +5927,11 @@ function renderPanel(){
   document.querySelectorAll("[data-picklevel]").forEach(function(b){
     b.onclick=function(){
       pickLevelSel.level=parseInt(b.getAttribute("data-picklevel"),10);renderPanel();
+    };
+  });
+  document.querySelectorAll("[data-pickcat]").forEach(function(b){
+    b.onclick=function(){
+      pickCatSel=b.getAttribute("data-pickcat");renderPanel();
     };
   });
   var cc=$("confirmChooseBtn");
