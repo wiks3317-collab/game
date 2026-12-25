@@ -595,3 +595,8 @@
     border-radius:var(--radius-tile,14px);padding:16px;text-align:center;}
   #miniCastView .cast-title{font-weight:900;font-size:18px;margin-bottom:8px;}
   #miniCastView .cast-result{font-size:20px;font-weight:800;line-height:1.6;}
+
+  .tv-cast{border:3px solid var(--gold,#f2b33d);border-radius:18px;padding:18px;
+    text-align:center;margin:14px 0;background:rgba(0,0,0,.25);}
+  .tv-cast .cast-title{font-weight:900;font-size:26px;margin-bottom:10px;}
+  .tv-cast .cast-result{font-size:28px;font-weight:800;}
