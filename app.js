@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261225g"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261225h"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -2110,6 +2110,7 @@ function leaveToEntry(){
   $("qrPanel").classList.remove("show");
   $("qrBtn").setAttribute("aria-expanded","false");
   $("game").style.display="none";$("entry").style.display="grid";
+  miniFabSync(true);
   window.scrollTo(0,0);
 }
 $("leaveBtn").onclick=function(){
@@ -6509,8 +6510,6 @@ function miniOverlayClose(){
 (function initMiniFab(){
   var fab=$("miniFab");if(!fab)return;
   fab.onclick=miniOverlayShow;
-  var homeBtn=$("miniHomeBtn");
-  if(homeBtn)homeBtn.onclick=miniOverlayShow;
   $("miniCastBtn").onclick=function(){
     miniCastMode=!miniCastMode;
     if(!miniCastMode&&state&&state.miniCast){

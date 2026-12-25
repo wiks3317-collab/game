@@ -41,7 +41,7 @@
   document.documentElement.dataset.theme=(t==="light"||t==="dark")?t:"dark";
 }catch(e){document.documentElement.dataset.style="minimal";document.documentElement.dataset.theme="dark";}})();
 </script>
-<link rel="stylesheet" href="style.css?v=20261225g">
+<link rel="stylesheet" href="style.css?v=20261225h">
 </head>
 <body>
 <div class="style-switcher">
@@ -125,11 +125,6 @@
       <button class="btn-gold big-btn" id="tvJoinBtn">📺 加入電視觀戰</button>
     </div>
 
-    <div class="panel" id="miniHomePanel">
-      <h2>🎮 小遊戲區</h2>
-      <p class="hint" style="margin:0;">不用加入房間，單人快速玩：擲骰子、抽撲克牌、反應時間、連點、拋硬幣、猜拳、幸運數字、記憶翻牌。</p>
-      <button class="btn-gold big-btn" id="miniHomeBtn">🎮 開啟小遊戲區</button>
-    </div>
     <div class="panel" id="miniPanel" hidden>
       <h2>🎮 小遊戲區</h2>
       <p class="hint" style="margin:0;">單人快速玩：擲骰子、抽撲克牌、反應時間、連點、拋硬幣、猜拳、幸運數字、記憶翻牌。</p>
@@ -193,7 +188,7 @@
     </div>
   </section>
 
-  <button id="miniFab" hidden aria-label="開啟小遊戲區">🎮</button>
+  <button id="miniFab" aria-label="開啟小遊戲區"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9h12a4 4 0 0 1 4 4.6l-.7 2.8a3 3 0 0 1-5.2 1.4L14.5 16h-5l-1.6 1.8a3 3 0 0 1-5.2-1.4L2 13.6A4 4 0 0 1 6 9Z"/><path d="M7 12v3M5.5 13.5h3"/><circle cx="16.5" cy="12" r=".6" fill="currentColor"/><circle cx="18.5" cy="14" r=".6" fill="currentColor"/></svg></button>
   <div id="miniOverlay" hidden role="dialog" aria-modal="true" aria-label="小遊戲區">
     <div class="mini-overlay-inner">
       <div class="mini-overlay-bar">
@@ -220,7 +215,7 @@
 </section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="data.js?v=20261225g"></script>
-<script src="app.js?v=20261225g"></script>
+<script src="data.js?v=20261225h"></script>
+<script src="app.js?v=20261225h"></script>
 </body>
 </html>
