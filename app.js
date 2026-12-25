@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261225i"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261225j"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -839,6 +839,14 @@ function uniqueDemoName(name){
 }
 
 /* ============ 連線（PeerJS 點對點，主持人裝置當主機） ============ */
+/* ICE：直連失敗時走 TURN 中繼（電視瀏覽器/NAT 嚴格環境補救，ICE 仍優先直連） */
+var PEER_CONFIG={debug:0,config:{iceServers:[
+  {urls:"stun:stun.l.google.com:19302"},
+  {urls:"stun:stun1.l.google.com:19302"},
+  {urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",credential:"openrelayproject"},
+  {urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"},
+  {urls:"turn:openrelay.metered.ca:443?transport=tcp",username:"openrelayproject",credential:"openrelayproject"}
+]}};
 function watchPeerDisconnect(p){
   p.on("disconnected",function(){
     try{if(!p.destroyed)p.reconnect();}catch(e){}
@@ -931,7 +939,7 @@ function restoreSnapshot(){
   var btn=$("restoreBtn");btn.disabled=true;btn.textContent="恢復中…";
   var tries=0;
   (function attempt(){
-    peer=new Peer(PEER_PREFIX+snap.code,{debug:0});watchPeerDisconnect(peer);
+    peer=new Peer(PEER_PREFIX+snap.code,PEER_CONFIG);watchPeerDisconnect(peer);
     peer.on("open",function(){
       role="host";demoMode=false;intentionalLeave=false;myId=snap.hostId||myId;
       state=snap.state;
@@ -989,7 +997,7 @@ $("createBtn").onclick=function(){
   var tries=0;
   (function attempt(){
     var code=genCode();
-    peer=new Peer(PEER_PREFIX+code,{debug:0});watchPeerDisconnect(peer);
+    peer=new Peer(PEER_PREFIX+code,PEER_CONFIG);watchPeerDisconnect(peer);
     peer.on("open",function(){
       role="host";demoMode=false;intentionalLeave=false;hostReclaimTokens={};
       state=freshState(code,makePlayer(true));saveProfile(code);
@@ -1020,7 +1028,7 @@ $("joinBtn").onclick=function(){
   if(!/^\d{6}$/.test(code)){showErr("房間碼是 6 位數字，跟主持人確認一下喔。");return;}
   if(typeof Peer==="undefined"){showErr("連線元件載入失敗，請檢查網路後重新整理。");return;}
   var btn=$("joinBtn");btn.disabled=true;btn.textContent="連線中…";
-  peer=new Peer({debug:0});watchPeerDisconnect(peer);
+  peer=new Peer(PEER_CONFIG);watchPeerDisconnect(peer);
   var done=false;
   var timer=setTimeout(function(){
     if(done)return;done=true;btn.disabled=false;btn.textContent="加入房間";
@@ -1964,14 +1972,21 @@ function joinSpectator(code,isRetry){
     ?"連線中斷，自動重連中…（第 "+tvTries+" 次）📺"
     :"連線到房間 "+code+" 中…📺");
   try{if(peer)peer.destroy();}catch(e){}
-  peer=new Peer({debug:0});watchPeerDisconnect(peer);
+  peer=new Peer(PEER_CONFIG);watchPeerDisconnect(peer);
   var gotState=false;
   var timer=setTimeout(function(){
     if(attempt!==tvAttempt||gotState)return;
     tvAttempt++;
     try{if(peer)peer.destroy();}catch(e){}
+    if(tvTries<2){
+      tvTries++;
+      tvStatusMsg="連線比較慢，自動重試中…（第 "+tvTries+" 次）📺";
+      renderTv();
+      joinSpectator(code,true);
+      return;
+    }
     tvFail("連不上這個房間：確認房間碼沒打錯、主持人還在遊戲裡（主持人也要是最新版），再按「重新連線」試一次 📺");
-  },14000);
+  },20000);
   peer.on("open",function(){
     if(attempt!==tvAttempt)return;
     hostConn=peer.connect(PEER_PREFIX+code,{reliable:true});
