@@ -580,3 +580,13 @@
     radial-gradient(1100px 520px at 50% -120px,var(--glow1) 0%,transparent 60%),
     linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);}
   :root[data-style=retro] ::selection{background:#cba258;color:#2e2a24;}
+
+  #miniFab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:70;
+    width:56px;height:56px;border-radius:50%;font-size:26px;line-height:1;
+    background:var(--primary,#d7263d);color:#fff;border:2px solid rgba(255,255,255,.65);
+    box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer;}
+  #miniFab:active{transform:scale(.94);}
+  #miniOverlay{position:fixed;inset:0;z-index:80;background:rgba(20,20,20,.72);
+    backdrop-filter:blur(4px);overflow-y:auto;padding:16px 12px calc(24px + env(safe-area-inset-bottom));}
+  .mini-overlay-inner{max-width:640px;margin:0 auto;display:grid;gap:12px;}
+  #miniCloseBtn{justify-self:end;margin-right:64px;}

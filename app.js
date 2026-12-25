@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261225c"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261225d"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -4481,7 +4481,8 @@ function buildWheel(){
 function render(){
   if(!state)return;
   sfxOnRender();
-  if(role==="spectator"){renderTv();return;}
+  if(role==="spectator"){miniFabSync(false);renderTv();return;}
+  miniFabSync(["lobby","card","battleResult","partyResult"].indexOf(state.phase)>=0);
   scheduleSnapshot();
   $("roomCodeText").textContent=state.roomCode;
   $("roomCodeBox").firstChild.textContent=demoMode?"試玩模式 ":"房間碼 ";
@@ -6418,6 +6419,35 @@ function miniMemory(body){
     };
   });
 }
+/* 房間內懸浮小遊戲：覆蓋層共用首頁小遊戲模組（搬 DOM，不複製程式） */
+var miniOverlayOpen=false,miniHomeParent=null,miniHomeNext=null;
+function miniFabSync(idle){
+  var fab=$("miniFab");if(!fab)return;
+  fab.hidden=!idle;
+  if(!idle&&miniOverlayOpen)miniOverlayClose();
+}
+function miniOverlayShow(){
+  var panel=$("miniPanel"),slot=$("miniSlot");
+  if(!panel||!slot)return;
+  if(!miniHomeParent){miniHomeParent=panel.parentNode;miniHomeNext=panel.nextSibling;}
+  slot.appendChild(panel);
+  $("miniOverlay").hidden=false;miniOverlayOpen=true;
+}
+function miniOverlayClose(){
+  var panel=$("miniPanel");
+  miniClearTimers();
+  if(panel&&miniHomeParent)miniHomeParent.insertBefore(panel,miniHomeNext);
+  var ov=$("miniOverlay");if(ov)ov.hidden=true;
+  miniOverlayOpen=false;
+}
+(function initMiniFab(){
+  var fab=$("miniFab");if(!fab)return;
+  fab.onclick=miniOverlayShow;
+  $("miniCloseBtn").onclick=miniOverlayClose;
+  $("miniOverlay").addEventListener("click",function(e){
+    if(e.target===this)miniOverlayClose();
+  });
+})();
 (function initMiniGames(){
   var grid=$("miniGrid");
   if(!grid)return;

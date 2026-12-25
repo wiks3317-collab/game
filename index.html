@@ -41,7 +41,7 @@
   document.documentElement.dataset.theme=(t==="light"||t==="dark")?t:"dark";
 }catch(e){document.documentElement.dataset.style="minimal";document.documentElement.dataset.theme="dark";}})();
 </script>
-<link rel="stylesheet" href="style.css?v=20261225c">
+<link rel="stylesheet" href="style.css?v=20261225d">
 </head>
 <body>
 <div class="style-switcher">
@@ -188,6 +188,13 @@
     </div>
   </section>
 
+  <button id="miniFab" hidden aria-label="開啟小遊戲區">🎮</button>
+  <div id="miniOverlay" hidden role="dialog" aria-modal="true" aria-label="小遊戲區">
+    <div class="mini-overlay-inner">
+      <button class="btn-ghost" id="miniCloseBtn">✕ 回到房間</button>
+      <div id="miniSlot"></div>
+    </div>
+  </div>
   <footer>喝酒不開車，開車不喝酒 · 未滿 18 歲請勿飲酒<br>題目太辣可以換題（喝 1 口），真的不想就直接罰酒，開心最重要。</footer>
 </div>
 <section id="tvView" hidden aria-label="電視觀戰畫面">
@@ -204,7 +211,7 @@
 </section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="data.js?v=20261225c"></script>
-<script src="app.js?v=20261225c"></script>
+<script src="data.js?v=20261225d"></script>
+<script src="app.js?v=20261225d"></script>
 </body>
 </html>
