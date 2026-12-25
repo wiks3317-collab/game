@@ -41,7 +41,7 @@
   document.documentElement.dataset.theme=(t==="light"||t==="dark")?t:"dark";
 }catch(e){document.documentElement.dataset.style="minimal";document.documentElement.dataset.theme="dark";}})();
 </script>
-<link rel="stylesheet" href="style.css?v=20261225d">
+<link rel="stylesheet" href="style.css?v=20261225e">
 </head>
 <body>
 <div class="style-switcher">
@@ -191,7 +191,11 @@
   <button id="miniFab" hidden aria-label="開啟小遊戲區">🎮</button>
   <div id="miniOverlay" hidden role="dialog" aria-modal="true" aria-label="小遊戲區">
     <div class="mini-overlay-inner">
-      <button class="btn-ghost" id="miniCloseBtn">✕ 回到房間</button>
+      <div class="mini-overlay-bar">
+        <button class="btn-ghost" id="miniCastBtn" hidden>📡 廣播給所有人：關</button>
+        <button class="btn-ghost" id="miniCloseBtn">✕ 回到房間</button>
+      </div>
+      <div id="miniCastView" hidden></div>
       <div id="miniSlot"></div>
     </div>
   </div>
@@ -211,7 +215,7 @@
 </section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="data.js?v=20261225d"></script>
-<script src="app.js?v=20261225d"></script>
+<script src="data.js?v=20261225e"></script>
+<script src="app.js?v=20261225e"></script>
 </body>
 </html>

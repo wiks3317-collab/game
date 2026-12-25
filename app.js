@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261225d"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261225e"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -831,7 +831,7 @@ function freshState(code,hostPlayer){
     selectedIds:[],picks:{},losers:[],prevLosers:[],choices:{},cards:{},pickQueue:[],
     teams:{},physicalTask:null,reactionDelay:3000,reactionGoAt:0,deck:[],event:null,pointsAwarded:false,
     battleRound:1,tie:false,nextAt:0,nextLabel:"",message:"等朋友加入，主持人準備好就轉盤！",
-    spinRotation:0,spinNonce:0,usedTruth:[],usedDare:[]};
+    spinRotation:0,spinNonce:0,usedTruth:[],usedDare:[],miniCast:null};
 }
 function uniqueDemoName(name){
   var taken=state.players.some(function(p){return normName(p.name)===normName(name);});
@@ -1401,6 +1401,7 @@ function publicStateForSpectator(st){
     pickQueue:(st.pickQueue||[]).slice(),
     choices:{},cards:{},
     physicalTask:st.physicalTask?{emoji:st.physicalTask.emoji,text:st.physicalTask.text}:null,
+    miniCast:st.miniCast||null,
     event:st.event?{text:st.event.text}:null,
     partyResult:st.partyResult?pickFields(st.partyResult,["title","lines","loserIds"]):null,
     pickSpin:null,pw:null,uc:null,either:null,desc:null,king:null,seven:null,
@@ -4483,6 +4484,7 @@ function render(){
   sfxOnRender();
   if(role==="spectator"){miniFabSync(false);renderTv();return;}
   miniFabSync(["lobby","card","battleResult","partyResult"].indexOf(state.phase)>=0);
+  miniCastSync();
   scheduleSnapshot();
   $("roomCodeText").textContent=state.roomCode;
   $("roomCodeBox").firstChild.textContent=demoMode?"試玩模式 ":"房間碼 ";
@@ -6215,16 +6217,18 @@ function miniDice(body){
   $("miniDicePlus").onclick=function(){setCount(count+1);};
   $("miniDiceRoll").onclick=function(){
     var facesEl=$("miniDiceFaces"),totalEl=$("miniDiceTotal"),ticks=0;
+    var finalDice=[],finalTotal=0;
+    for(var i=0;i<count;i++){var fd=1+Math.floor(Math.random()*6);finalDice.push(fd);finalTotal+=fd;}
+    hostMiniCast("dice",{dice:finalDice});
     miniClearTimers();
     var iv=setInterval(function(){
-      var dice=[],total=0;
-      for(var i=0;i<count;i++){var d=1+Math.floor(Math.random()*6);dice.push(d);total+=d;}
-      facesEl.innerHTML=dice.map(function(d){return diceHTML(d,"die-lg");}).join("");
       ticks++;
+      var dice=ticks>=10?finalDice:finalDice.map(function(){return 1+Math.floor(Math.random()*6);});
+      facesEl.innerHTML=dice.map(function(d){return diceHTML(d,"die-lg");}).join("");
       if(ticks>=10){
         clearInterval(iv);
         SFX.play("spinStop");
-        totalEl.innerHTML=count+" 顆總點數 <b style=\"color:var(--gold)\">"+total+"</b> 點";
+        totalEl.innerHTML=count+" 顆總點數 <b style=\"color:var(--gold)\">"+finalTotal+"</b> 點";
       }
     },70);
     miniTimers.push(iv);
@@ -6247,6 +6251,7 @@ function miniPoker(body){
         +pokerRankLabel(c.rank)+'</div><div class="pc-suit">'+SUITS[c.suit]+"</div></div>";
     }).join("");
     $("miniPokerHint").textContent="抽到："+cards.map(pokerCardLabel).join("、");
+    hostMiniCast("poker",{cards:cards});
   }
   $("miniPokerOne").onclick=function(){draw(1);};
   $("miniPokerFive").onclick=function(){draw(5);};
@@ -6314,13 +6319,15 @@ function miniCoin(body){
   var heads=0,tails=0;
   $("miniCoinFlip").onclick=function(){
     var faceEl=$("miniCoinFace"),ticks=0;
+    var finalHead=Math.random()<0.5;
+    hostMiniCast("coin",{isHead:finalHead});
     miniClearTimers();
     var iv=setInterval(function(){
       faceEl.textContent=ticks%2?"🌕":"🌑";
       ticks++;
       if(ticks>=10){
         clearInterval(iv);
-        var isHead=Math.random()<0.5;
+        var isHead=finalHead;
         if(isHead)heads++;else tails++;
         SFX.play("coin");
         faceEl.textContent=isHead?"🌕":"🌑";
@@ -6349,6 +6356,7 @@ function miniRps(body){
       else if(beats[mine]===cpu){score.win++;SFX.play("correct");}
       else{score.lose++;SFX.play("wrong");}
       $("miniRpsFace").textContent=RPS[mine].hand+" vs "+RPS[cpu].hand;
+      hostMiniCast("rps",{mine:mine,cpu:cpu});
       $("miniRpsHint").innerHTML="你出 "+RPS[mine].label+"，電腦出 "+RPS[cpu].label
         +"：<b style=\"color:var(--gold)\">"+result+"</b>（"+score.win+" 勝 "+score.lose+" 敗 "+score.draw+" 和）";
     };
@@ -6364,10 +6372,12 @@ function miniLucky(body){
     if(isNaN(min)||isNaN(max)){toast("先輸入數字範圍 🔢");return;}
     if(min>max){var t=min;min=max;max=t;}
     var el=$("miniLuckyNum"),ticks=0;
+    var finalVal=min+Math.floor(Math.random()*(max-min+1));
+    hostMiniCast("lucky",{value:finalVal,min:min,max:max});
     miniClearTimers();
     var iv=setInterval(function(){
-      el.textContent=min+Math.floor(Math.random()*(max-min+1));
       ticks++;
+      el.textContent=ticks>=12?finalVal:min+Math.floor(Math.random()*(max-min+1));
       if(ticks>=12){clearInterval(iv);SFX.play("spinStop");}
     },60);
     miniTimers.push(iv);
@@ -6419,6 +6429,56 @@ function miniMemory(body){
     };
   });
 }
+
+/* 主持人廣播小遊戲仲裁：結果由主持人產生並同步給所有人（含電視觀戰） */
+var miniCastMode=false,miniCastSeenNonce=0;
+function miniCastActive(){return miniCastMode&&role==="host"&&!!state;}
+function hostMiniCast(key,data){
+  if(!miniCastActive())return;
+  state.miniCast={key:key,data:data,nonce:Date.now()};
+  broadcast();miniCastSync();
+}
+function miniCastResultHtml(cast){
+  var d=cast.data||{};
+  if(cast.key==="dice"){
+    var total=d.dice.reduce(function(s,x){return s+x;},0);
+    return d.dice.map(function(x){return diceHTML(x,"die-lg");}).join("")
+      +'<div class="cast-result">'+d.dice.length+' 顆總點數 <b style="color:var(--gold)">'+total+'</b> 點</div>';
+  }
+  if(cast.key==="coin")return '<div style="font-size:64px;">'+(d.isHead?"🌕":"🌑")+'</div>'
+    +'<div class="cast-result">結果：<b style="color:var(--gold)">'+(d.isHead?"正面":"反面")+'</b></div>';
+  if(cast.key==="poker")return '<div class="mini-cards">'+d.cards.map(function(c){
+      var red=c.suit===1||c.suit===2;
+      return '<div class="mini-pcard'+(red?" red-suit":"")+'"><div class="pc-rank">'
+        +pokerRankLabel(c.rank)+'</div><div class="pc-suit">'+SUITS[c.suit]+"</div></div>";
+    }).join("")+'</div><div class="cast-result">抽到：'
+    +d.cards.map(pokerCardLabel).join("、")+"</div>";
+  if(cast.key==="lucky")return '<div style="font-size:64px;font-weight:900;">'+d.value+'</div>'
+    +'<div class="cast-result">範圍 '+d.min+" ~ "+d.max+"</div>";
+  if(cast.key==="rps")return '<div style="font-size:56px;">'+RPS[d.mine].hand+" vs "+RPS[d.cpu].hand+"</div>"
+    +'<div class="cast-result">主持人出 '+RPS[d.mine].label+"，電腦出 "+RPS[d.cpu].label+"</div>";
+  return "";
+}
+var MINI_CAST_LABEL={dice:"🎲 擲骰子",coin:"🪙 拋硬幣",poker:"🃏 抽撲克牌",lucky:"🔢 幸運數字",rps:"✊ 猜拳"};
+function miniCastSync(){
+  var view=$("miniCastView");if(!view)return;
+  var cast=state?state.miniCast:null;
+  var btn=$("miniCastBtn");
+  if(btn){
+    btn.hidden=role!=="host"||!state;
+    btn.textContent="📡 廣播給所有人："+(miniCastMode?"開（仲裁中）":"關");
+    btn.classList.toggle("cast-on",miniCastMode);
+  }
+  if(!cast){view.hidden=true;view.innerHTML="";return;}
+  view.hidden=false;
+  view.innerHTML='<div class="cast-title">📡 主持人廣播仲裁 · '
+    +(MINI_CAST_LABEL[cast.key]||cast.key)+"</div>"+miniCastResultHtml(cast);
+  if(cast.nonce!==miniCastSeenNonce){
+    miniCastSeenNonce=cast.nonce;
+    if(role!=="host"&&!miniOverlayOpen)miniOverlayShow();
+    SFX.play("spinStop");
+  }
+}
 /* 房間內懸浮小遊戲：覆蓋層共用首頁小遊戲模組（搬 DOM，不複製程式） */
 var miniOverlayOpen=false,miniHomeParent=null,miniHomeNext=null;
 function miniFabSync(idle){
@@ -6443,6 +6503,15 @@ function miniOverlayClose(){
 (function initMiniFab(){
   var fab=$("miniFab");if(!fab)return;
   fab.onclick=miniOverlayShow;
+  $("miniCastBtn").onclick=function(){
+    miniCastMode=!miniCastMode;
+    if(!miniCastMode&&state&&state.miniCast){
+      state.miniCast=null;broadcast();
+    }
+    miniCastSync();
+    toast(miniCastMode?"📡 廣播開啟：你玩的骰子／硬幣／撲克／幸運數字／猜拳結果會同步給所有人"
+      :"📡 廣播關閉");
+  };
   $("miniCloseBtn").onclick=miniOverlayClose;
   $("miniOverlay").addEventListener("click",function(e){
     if(e.target===this)miniOverlayClose();
