@@ -582,7 +582,8 @@
   :root[data-style=retro] ::selection{background:#cba258;color:#2e2a24;}
 
   #miniFab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:70;
-    width:56px;height:56px;border-radius:50%;font-size:26px;line-height:1;
+    width:56px;height:56px;border-radius:50%;font-size:26px;line-height:1;padding:0;
+    display:flex;align-items:center;justify-content:center;
     background:var(--primary,#d7263d);color:#fff;border:2px solid rgba(255,255,255,.65);
     box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer;}
   #miniFab:active{transform:scale(.94);}

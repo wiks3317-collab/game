@@ -41,7 +41,7 @@
   document.documentElement.dataset.theme=(t==="light"||t==="dark")?t:"dark";
 }catch(e){document.documentElement.dataset.style="minimal";document.documentElement.dataset.theme="dark";}})();
 </script>
-<link rel="stylesheet" href="style.css?v=20261225f">
+<link rel="stylesheet" href="style.css?v=20261225g">
 </head>
 <body>
 <div class="style-switcher">
@@ -125,9 +125,14 @@
       <button class="btn-gold big-btn" id="tvJoinBtn">📺 加入電視觀戰</button>
     </div>
 
-    <div class="panel" id="miniPanel">
+    <div class="panel" id="miniHomePanel">
       <h2>🎮 小遊戲區</h2>
       <p class="hint" style="margin:0;">不用加入房間，單人快速玩：擲骰子、抽撲克牌、反應時間、連點、拋硬幣、猜拳、幸運數字、記憶翻牌。</p>
+      <button class="btn-gold big-btn" id="miniHomeBtn">🎮 開啟小遊戲區</button>
+    </div>
+    <div class="panel" id="miniPanel" hidden>
+      <h2>🎮 小遊戲區</h2>
+      <p class="hint" style="margin:0;">單人快速玩：擲骰子、抽撲克牌、反應時間、連點、拋硬幣、猜拳、幸運數字、記憶翻牌。</p>
       <div class="mini-grid" id="miniGrid"></div>
       <div id="miniPlay" hidden></div>
     </div>
@@ -215,7 +220,7 @@
 </section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="data.js?v=20261225f"></script>
-<script src="app.js?v=20261225f"></script>
+<script src="data.js?v=20261225g"></script>
+<script src="app.js?v=20261225g"></script>
 </body>
 </html>
