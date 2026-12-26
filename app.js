@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261226h"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261226i"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -6161,11 +6161,11 @@ function renderPanel(){
   var draw=document.querySelector(".draw-btn");if(draw)draw.onclick=function(){sendAction({type:"pick"});};
   var swPad=$("stopwatchPad");
   if(swPad){
-    var swStart=0;
     swPad.onpointerdown=function(e){
       e.preventDefault();
+      var swStart=parseInt(swPad.dataset.swStart||"0",10);
       if(!swStart){
-        swStart=Date.now();
+        swPad.dataset.swStart=String(Date.now());
         swPad.classList.remove("waiting");swPad.classList.add("go");
         swPad.innerHTML="⏱️ 計時中…<br><small style='font-size:15px;'>憑感覺停在 5.00 秒</small>";
       }else{
