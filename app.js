@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261226i"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261226j"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -614,6 +614,7 @@ function keypadHtml(key,placeholder){
 }
 var physicalSel = {key:"",ids:{}};
 var reactionLocal = {key:"",goAt:0};
+var stopwatchLocal = {round:"",startedAt:0,done:0};
 var tapLocal = {key:"",count:0,started:false,endsAt:0,submitted:false};
 var reactionTimer = null, tapInterval = null;
 
@@ -5184,9 +5185,15 @@ function renderPanel(){
       }
     }else if(state.mode==="stopwatch"){
       if(iAmIn&&myPick===undefined){
+        var swKey=state.round+"-"+state.selectedIds.join(",");
+        if(stopwatchLocal.round!==swKey)stopwatchLocal={round:swKey,startedAt:0,done:0};
         html+='<div class="big-display">⏱️</div>'
           +'<p class="hint" style="text-align:center;">目標 <b style="color:var(--gold)">5.00 秒</b>，按開始後計時器消失，憑感覺按停！</p>'
-          +'<button class="reaction-pad waiting" id="stopwatchPad">▶️ 開始</button>';
+          +(stopwatchLocal.done
+            ?'<button class="reaction-pad pressed" id="stopwatchPad">⏱️ '+(stopwatchLocal.done/1000).toFixed(2)+' 秒<br><small style="font-size:15px;">已記錄，等其他人…</small></button>'
+            :stopwatchLocal.startedAt
+            ?'<button class="reaction-pad go" id="stopwatchPad">⏱️ 計時中…<br><small style="font-size:15px;">憑感覺停在 5.00 秒</small></button>'
+            :'<button class="reaction-pad waiting" id="stopwatchPad">▶️ 開始</button>');
       }else if(iAmIn){
         html+='<div class="big-display">⏱️</div>'
           +'<p class="hint" style="text-align:center;">你停在 <b style="color:var(--gold)">'
@@ -6163,13 +6170,14 @@ function renderPanel(){
   if(swPad){
     swPad.onpointerdown=function(e){
       e.preventDefault();
-      var swStart=parseInt(swPad.dataset.swStart||"0",10);
-      if(!swStart){
-        swPad.dataset.swStart=String(Date.now());
+      if(stopwatchLocal.done)return;
+      if(!stopwatchLocal.startedAt){
+        stopwatchLocal.startedAt=Date.now();
         swPad.classList.remove("waiting");swPad.classList.add("go");
         swPad.innerHTML="⏱️ 計時中…<br><small style='font-size:15px;'>憑感覺停在 5.00 秒</small>";
       }else{
-        var ms=Date.now()-swStart;
+        var ms=Date.now()-stopwatchLocal.startedAt;
+        stopwatchLocal.done=ms;
         swPad.classList.remove("go");swPad.classList.add("pressed");
         swPad.innerHTML="⏱️ "+(ms/1000).toFixed(2)+" 秒<br><small style='font-size:15px;'>已記錄，等其他人…</small>";
         sendAction({type:"pick",value:ms});
