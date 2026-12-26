@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261226e"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261226f"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -1454,7 +1454,7 @@ function publicStateForSpectator(st){
   }
   if(st.either){
     pub.either=pickFields(st.either,["q","stage","total","round","authorId",
-      "submittedIds","submitCount","votedIds"]);
+      "submittedIds","submitCount","submitCounts","lastSubmit","votedIds"]);
     pub.either.result=st.either.stage==="reveal"
       ?JSON.parse(JSON.stringify(st.either.result||null)):null;
   }
@@ -1472,7 +1472,7 @@ function publicStateForSpectator(st){
   if(st.idiom)pub.idiom=pickFields(st.idiom,["order","turn","word","history","endsAt"]);
   if(st.quiz){
     pub.quiz=pickFields(st.quiz,["round","total","stage","authorId","q","opts",
-      "submittedIds","submitCount"]);
+      "submittedIds","submitCount","submitCounts","lastSubmit"]);
     pub.quiz.answerCount=Object.keys(st.quiz.answers||{}).length;
     /* 答案與個人作答只有揭曉後才公開 */
     pub.quiz.answers=st.quiz.stage==="reveal"
@@ -1852,7 +1852,7 @@ function tvDetailHtml(){
       +'<p class="tv-hint">手牌保密中 🤫 先出完手牌的人安全，最後剩鬼牌的人輸</p>'
       +om.order.map(function(id){
         var face=om.stage==="done"&&id===om.loserId?"👻 鬼牌在這裡！💀"
-          :(om.safe.indexOf(id)>=0?"✅ 安全出完":"🂠 剩 "+(om.counts[id]||0)+" 張");
+          :(om.safe.indexOf(id)>=0?"✅ 安全出完":"🂠 "+(om.counts[id]||0));
         return row(id,face,om.stage==="done"&&id===om.loserId?"loser":"");
       }).join("");
   }else if(st.phase==="heart"&&st.heart){
@@ -1866,7 +1866,7 @@ function tvDetailHtml(){
       +"；牌堆朝下保密中 🤫</p>"
       +ht.order.map(function(id){
         var face=ht.stage==="done"&&id===ht.loserId?"💀 最後剩牌"
-          :(ht.out.indexOf(id)>=0?"✅ 安全":"🂠 剩 "+(ht.counts[id]||0)+" 張")
+          :(ht.out.indexOf(id)>=0?"✅ 安全":"🂠 "+(ht.counts[id]||0))
           +((ht.slaps||[]).indexOf(id)>=0?" 🖐️已拍":"");
         return row(id,face,ht.stage==="done"&&id===ht.loserId?"loser":"");
       }).join("");
@@ -2233,6 +2233,14 @@ function dealAfterChoices(){
   }
 }
 function finishBattle(losers,msg){
+  if(state.bettorId&&state.betChoice&&isTeamMode(state.mode)){
+    var loseTeam=losers.length?state.teams[losers[0]]:null;
+    if(loseTeam&&state.betChoice===loseTeam&&losers.indexOf(state.bettorId)<0)
+      losers=losers.concat([state.bettorId]);
+    else if(loseTeam&&state.betChoice!==loseTeam){
+      var bp=playerById(state.bettorId);if(bp)bp.points=(bp.points||0)+2;
+    }
+  }
   state.losers=losers;state.tie=false;state.phase="battleResult";
   losers.forEach(function(id){var p=playerById(id);if(p){
     p.streak=(p.streak||0)+1;
@@ -2247,6 +2255,29 @@ function finishBattle(losers,msg){
 function tieBattle(msg){
   state.losers=[];state.tie=true;state.phase="battleResult";state.message=msg;
   scheduleAutoNext(function(){hostNextBattle();},"再決勝一次");
+}
+function teamRpsMaybeNext(){
+  var tr=state.teamRps;if(!tr)return false;
+  var pair=tr.pairs[tr.round];if(!pair)return false;
+  if(state.picks[pair[0]]===undefined||state.picks[pair[1]]===undefined)return false;
+  var beats={rock:"scissors",scissors:"paper",paper:"rock"};
+  var rp=state.picks[pair[0]],bp=state.picks[pair[1]];
+  var rn=playerById(pair[0]).name,bn=playerById(pair[1]).name;
+  var line;
+  if(rp===bp){tr.draws++;line=rn+" vs "+bn+" 平手";}
+  else if(beats[rp]===bp){tr.wins.red++;line=rn+" 勝 "+bn;}
+  else{tr.wins.blue++;line=bn+" 勝 "+rn;}
+  tr.results.push(line);
+  tr.round++;
+  if(tr.round>=tr.pairs.length){
+    judgeBattle();
+  }else{
+    var np=tr.pairs[tr.round];
+    state.message="第 "+tr.round+" 局："+line+"（紅 "+tr.wins.red+" 勝 vs 藍 "
+      +tr.wins.blue+" 勝）· 第 "+(tr.round+1)+" 局 "
+      +playerById(np[0]).name+" vs "+playerById(np[1]).name+" ✊";
+  }
+  return true;
 }
 function judgeBattle(){
   var ids=state.selectedIds,mode=state.mode;
@@ -2282,29 +2313,19 @@ function judgeBattle(){
       "最慢的是："+ids.filter(function(id){return state.picks[id]===slowest;})
         .map(function(id){return playerById(id).name;}).join("、")+"！⚡");
   }else if(mode==="teamRps"){
-    var beats2={rock:"scissors",scissors:"paper",paper:"rock"};
-    var reds=ids.filter(function(id){return state.teams[id]==="red";});
-    var blues=ids.filter(function(id){return state.teams[id]==="blue";});
-    var wins={red:0,blue:0},draws=0,pairLines=[];
-    for(var pi=0;pi<Math.min(reds.length,blues.length);pi++){
-      var rp=state.picks[reds[pi]],bp=state.picks[blues[pi]];
-      var rn=playerById(reds[pi]).name,bn=playerById(blues[pi]).name;
-      if(rp===bp){draws++;pairLines.push(rn+" vs "+bn+" 平手");}
-      else if(beats2[rp]===bp){wins.red++;pairLines.push(rn+" 勝 "+bn);}
-      else{wins.blue++;pairLines.push(bn+" 勝 "+rn);}
+    var tr=state.teamRps||{wins:{red:0,blue:0},draws:0,results:[]};
+    state.teamRpsScore={red:tr.wins.red,blue:tr.wins.blue,draws:tr.draws,pairs:tr.results};
+    if(tr.wins.red===tr.wins.blue){
+      tieBattle("1vs1 結果：紅隊 "+tr.wins.red+" 勝、藍隊 "+tr.wins.blue+" 勝、平手 "
+        +tr.draws+"，平手再猜一次 ✊🔴🔵");return;
     }
-    state.teamRpsScore={red:wins.red,blue:wins.blue,draws:draws,pairs:pairLines};
-    if(wins.red===wins.blue){
-      tieBattle("1vs1 結果：紅隊 "+wins.red+" 勝、藍隊 "+wins.blue+" 勝、平手 "
-        +draws+"，平手再猜一次 ✊🔴🔵");return;
-    }
-    var loseT=wins.red<wins.blue?"red":"blue";
+    var loseT=tr.wins.red<tr.wins.blue?"red":"blue";
     ids.forEach(function(id){
-      if(state.teams[id]!==loseT){var p=playerById(id);if(p)p.points=(p.points||0)+2;}
+      if(state.teams[id]&&state.teams[id]!==loseT){var p=playerById(id);if(p)p.points=(p.points||0)+2;}
     });
     finishBattle(ids.filter(function(id){return state.teams[id]===loseT;}),
-      (loseT==="red"?"🔴 紅隊":"🔵 藍隊")+"輸了（1vs1：紅 "+wins.red+" 勝 vs 藍 "
-      +wins.blue+" 勝，平手 "+draws+"），全隊受罰！");
+      (loseT==="red"?"🔴 紅隊":"🔵 藍隊")+"輸了（逐局 1vs1：紅 "+tr.wins.red+" 勝 vs 藍 "
+      +tr.wins.blue+" 勝，平手 "+tr.draws+"），全隊受罰！");
   }else if(isTeamMode(mode)){
     var totals={red:0,blue:0};
     ids.forEach(function(id){totals[state.teams[id]]+=state.picks[id]||0;});
@@ -2336,9 +2357,10 @@ function fillOfflinePick(id){
   else if(state.mode==="teamRps")state.picks[id]=["rock","scissors","paper"][Math.floor(Math.random()*3)];
 }
 function checkBattleDone(){
+  if(state.mode==="teamRps"){teamRpsMaybeNext();return;}
   var waiting=state.selectedIds.filter(function(id){
     var p=playerById(id);
-    return p&&p.online&&state.picks[id]===undefined;
+    return p&&p.online&&id!==state.bettorId&&state.picks[id]===undefined;
   });
   if(waiting.length){
     state.message="等大家出招…（"+Object.keys(state.picks).length+"/"+state.selectedIds.length+"）";
@@ -2346,7 +2368,7 @@ function checkBattleDone(){
   }
   var offlineMissing=state.selectedIds.filter(function(id){
     var p=playerById(id);
-    return (!p||!p.online)&&state.picks[id]===undefined;
+    return (!p||!p.online)&&id!==state.bettorId&&state.picks[id]===undefined;
   });
   if(state.mode==="rps"&&offlineMissing.length){
     finishBattle(offlineMissing,"離線沒出拳的人直接輸："
@@ -2521,7 +2543,16 @@ function handleAction(pid,msg){
   if(msg.type==="kingCommand"&&state.phase==="king"){
     handleKingCommand(pid,msg);broadcast();render();demoAuto();return;
   }
+  if(msg.type==="betTeam"&&state.phase==="battle"&&pid===state.bettorId
+     &&(msg.value==="red"||msg.value==="blue")&&!state.betChoice){
+    state.betChoice=msg.value;
+    state.message=playerById(pid).name+" 下注"
+      +(msg.value==="red"?"🔴 紅隊":"🔵 藍隊")+"，共享勝負！";
+    broadcast();render();demoAuto();return;
+  }
   if(msg.type==="pick"&&state.phase==="battle"&&state.selectedIds.indexOf(pid)>=0){
+    if(state.bettorId&&!state.betChoice)return;
+    if(pid===state.bettorId)return;
     if((state.mode==="rps"||state.mode==="teamRps")&&RPS[msg.value]&&state.picks[pid]===undefined)state.picks[pid]=msg.value;
     else if(state.mode==="color"&&state.picks[pid]===undefined){
       state.picks[pid]=hostColorDeck.length?hostColorDeck.pop()
@@ -2693,6 +2724,9 @@ function handleSubmitCustomQ(pid,msg){
     hostCustomQs.push({pid:pid,q:[oa,ob]});
   }
   if(obj.submittedIds.indexOf(pid)<0)obj.submittedIds.push(pid);
+  obj.submitCounts=obj.submitCounts||{};
+  obj.submitCounts[pid]=(obj.submitCounts[pid]||0)+1;
+  obj.lastSubmit={pid:pid,at:Date.now()};
   obj.submitCount=hostCustomQs.length;
   state.message="玩家出題中…已投稿 "+obj.submitCount+" 題（"+obj.submittedIds.length
     +" 人），目標 "+obj.total+" 題 ✍️";
@@ -3897,9 +3931,13 @@ function hostStartParty(){
   },3750);
 }
 function assignTeams(ids){
-  state.teams={};
-  shuffle(ids).forEach(function(id,i){
-    state.teams[id]=i%2===0?"red":"blue"; /* 兩隊人數差至多 1 */
+  state.teams={};state.bettorId=null;state.betChoice=null;
+  var pool=shuffle(ids.slice());
+  if(pool.length%2===1){
+    state.bettorId=pool.pop();
+  }
+  pool.forEach(function(id,i){
+    state.teams[id]=i%2===0?"red":"blue";
   });
 }
 function startGameWith(participants){
@@ -4200,14 +4238,33 @@ function effectiveCount(act){
 var reactionGoTimer=null;
 var hostColorDeck=[];
 function initBattle(){
+  if(state.mode==="teamRps"){
+    var reds=state.selectedIds.filter(function(id){return state.teams[id]==="red";});
+    var blues=state.selectedIds.filter(function(id){return state.teams[id]==="blue";});
+    var pairs=[];
+    for(var i=0;i<Math.min(reds.length,blues.length);i++)pairs.push([reds[i],blues[i]]);
+    state.teamRps={pairs:pairs,round:0,results:[],wins:{red:0,blue:0},draws:0};
+  }
   if(state.mode==="color"){
-    var per=Math.max(1,Math.ceil(state.selectedIds.length/COLOR_CARDS.length));
-    hostColorDeck=[];
-    COLOR_CARDS.forEach(function(c){for(var i=0;i<per;i++)hostColorDeck.push(c.key);});
+    var n=state.selectedIds.length;
+    var colorN=Math.max(2,Math.ceil(n/2));
+    var deckColors=shuffle(COLOR_CARDS.slice()).slice(0,colorN);
+    /* 張數遞減：4人2色=3+1、6人3色=3+2+1、5人3色=3+1+1 */
+    var counts=[],remain=n;
+    for(var ci=0;ci<colorN;ci++){
+      var left=colorN-ci;
+      var take=ci===0?Math.ceil(n/2):Math.max(1,Math.floor(remain/left));
+      if(ci===colorN-1)take=remain;
+      counts.push(take);remain-=take;
+    }
+    hostColorDeck=[];state.colorCounts={};state.colorDeckInfo=[];
+    deckColors.forEach(function(c,i){
+      for(var j=0;j<counts[i];j++)hostColorDeck.push(c.key);
+      state.colorCounts[c.key]=counts[i];
+      state.colorDeckInfo.push({key:c.key,total:counts[i]});
+    });
     hostColorDeck=shuffle(hostColorDeck);
-    state.colorPer=per;
-    state.colorCounts={};
-    COLOR_CARDS.forEach(function(c){state.colorCounts[c.key]=per;});
+    state.colorPer=counts[0];
   }
   state.deck=[];
   state.reactionDelay=2200+Math.floor(Math.random()*3200);
@@ -4661,24 +4718,43 @@ function pickResultHtml(id,reveal){
     return '<span style="color:'+(red?"#ff8fa3":"#fdf6e3")+'">🃏 '+cardLabel(pick)+"</span>";
   }
   if(state.mode==="reaction"||state.mode==="teamReaction")return pick>=9999?"💥 搶跑":"⚡ "+pick+" ms";
-  if(state.mode==="team")return "👆 "+pick+" 下";
+  if(state.mode==="team"||state.mode==="tap")return "👆 "+pick+" 下";
   return "";
+}
+function submitStatusHtml(obj){
+  var counts=obj.submitCounts||{};
+  var rows=state.selectedIds.map(function(id){
+    var p=playerById(id),n=counts[id]||0;
+    var last=obj.lastSubmit&&obj.lastSubmit.pid===id;
+    return '<span class="submit-chip'+(last?" last":"")+'">'
+      +esc(p?p.name:"")+(id===myId?"（你）":"")+" "+n+" 題"
+      +(last?" ✨剛上傳":"")+"</span>";
+  }).join("");
+  return '<div class="submit-status">'+rows+"</div>";
 }
 function battleRows(reveal){
   var rowIds=state.selectedIds.slice();
-  if(isTeamMode(state.mode))rowIds.sort(function(a,b){
-    return (state.teams[a]==="red"?0:1)-(state.teams[b]==="red"?0:1);});
+  rowIds.sort(function(a,b){
+    var ta=isTeamMode(state.mode)?(state.teams[a]==="red"?0:state.teams[a]==="blue"?1:2):0;
+    var tb=isTeamMode(state.mode)?(state.teams[b]==="red"?0:state.teams[b]==="blue"?1:2):0;
+    if(ta!==tb)return ta-tb;
+    if(reveal){
+      var la=state.losers.indexOf(a)>=0?1:0,lb=state.losers.indexOf(b)>=0?1:0;
+      if(la!==lb)return la-lb;
+    }
+    return 0;
+  });
   return '<div class="battle-list">'+rowIds.map(function(id){
     var p=playerById(id);
     var loser=state.phase==="battleResult"&&state.losers.indexOf(id)>=0;
     var team=isTeamMode(state.mode)&&state.teams[id]
       ?' <span class="team-tag '+state.teams[id]+'">'+(state.teams[id]==="red"?"紅隊":"藍隊")+"</span>":"";
     var res=state.mode==="physical"
-      ?(loser?"💀 輸家":state.phase==="battleResult"?"✅ 過關":'<span class="wait">現場對決中…</span>')
+      ?(loser?"輸家":state.phase==="battleResult"?"✅ 過關":'<span class="wait">現場對決中…</span>')
       :pickResultHtml(id,reveal);
     return '<div class="battle-row'+(loser?" loser":"")+'">'+avatarHtml(p,"ava-sm")
       +'<span class="grow">'+esc(p.name)+(id===myId?"（你）":"")+team+"</span>"
-      +'<span class="res">'+res+(loser&&state.mode!=="physical"?" 💀":"")+"</span></div>";
+      +'<span class="res">'+res+"</span></div>";
   }).join("")+"</div>";
 }
 function eventBanner(){
@@ -4954,6 +5030,21 @@ function renderPanel(){
     var m2=MODES[state.mode];
     html+="<h2>"+m2.emoji+" "+m2.label+"</h2>"+eventBanner()
       +'<p class="hint">'+m2.desc+"。</p>";
+    if(state.bettorId&&!state.betChoice){
+      var bettorP=playerById(state.bettorId);
+      html+='<p class="hint" style="text-align:center;font-size:16px;">🎲 '
+        +esc(bettorP?bettorP.name:"")+" 是本局下注者（人數奇數），先選一隊下注，共享勝負！</p>";
+      if(myId===state.bettorId){
+        html+='<div class="choose-grid">'
+          +'<button class="btn-red" data-betteam="red">🔴 下注紅隊</button>'
+          +'<button class="btn-green" data-betteam="blue" style="background:linear-gradient(180deg,#4361ee,#243a9e);">🔵 下注藍隊</button></div>';
+      }
+    }else if(state.bettorId&&state.betChoice){
+      var bettorP2=playerById(state.bettorId);
+      html+='<p class="hint" style="text-align:center;">🎲 下注者 '
+        +esc(bettorP2?bettorP2.name:"")+" 下注"
+        +(state.betChoice==="red"?"🔴 紅隊":"🔵 藍隊")+"</p>";
+    }
     if(isTeamMode(state.mode)){
       var tc={red:0,blue:0};
       state.selectedIds.forEach(function(id){tc[state.teams[id]]++;});
@@ -4967,23 +5058,38 @@ function renderPanel(){
         +teamNames("blue")+'（'+tc.blue+' 人）</span></div></div>';
     }
     if(state.mode==="rps"||state.mode==="teamRps"){
-      if(iAmIn){
+      if(state.mode==="teamRps"&&state.teamRps){
+        var tr2=state.teamRps,pair2=tr2.pairs[tr2.round];
+        html+='<p class="hint" style="text-align:center;font-size:16px;">第 '
+          +(tr2.round+1)+"/"+tr2.pairs.length+" 局："
+          +(pair2?esc(playerById(pair2[0]).name)+" 🔴 vs 🔵 "+esc(playerById(pair2[1]).name):"")
+          +"（紅 "+tr2.wins.red+" 勝 vs 藍 "+tr2.wins.blue+" 勝，平手 "+tr2.draws+"）</p>"
+          +(tr2.results.length?'<p class="hint" style="text-align:center;">'
+            +tr2.results.map(esc).join(" · ")+"</p>":"");
+        if(pair2&&pair2.indexOf(myId)<0)
+          html+='<p class="hint" style="text-align:center;">這局你觀戰，幫隊友加油 📣</p>';
+      }
+      if(iAmIn&&(state.mode!=="teamRps"||!state.teamRps
+          ||(state.teamRps.pairs[state.teamRps.round]||[]).indexOf(myId)>=0)){
         html+='<div class="rps">'+Object.keys(RPS).map(function(k){
           return '<button data-rps="'+k+'" class="'+(myPick===k?"sel":"")+'"><span class="hand">'+RPS[k].hand+"</span>"+RPS[k].label+"</button>";
         }).join("")+"</div>"
         +(myPick?'<p class="hint" style="text-align:center;">你出了 <b style="color:var(--gold)">'+RPS[myPick].label+"</b>，等其他人…（可以改）</p>":"");
       }else html+='<p class="hint">你這輪沒被選中，看戲就好 🍿</p>';
     }else if(state.mode==="color"){
+      var deckInfo=state.colorDeckInfo||[];
       html+='<div class="color-deck">'
-        +COLOR_CARDS.map(function(c){
-            var left=state.colorCounts?state.colorCounts[c.key]:(state.colorPer||0);
+        +deckInfo.map(function(info){
+            var c=COLOR_CARDS.filter(function(x){return x.key===info.key;})[0];
+            var left=state.colorCounts?state.colorCounts[info.key]:info.total;
             return '<span class="color-chip" style="background:'+c.bg+'">'
-              +c.label+" 剩 "+left+"</span>";
+              +c.label+" "+left+"/"+info.total+"</span>";
           }).join("")
-        +'</div><p class="hint" style="text-align:center;">共 '+COLOR_CARDS.length
-        +" 種顏色、每色 "+(state.colorPer||0)+" 張，未抽 "
-        +COLOR_CARDS.reduce(function(a,c){return a+(state.colorCounts?state.colorCounts[c.key]:0);},0)
-        +" 張</p>";
+        +'</div><p class="hint" style="text-align:center;">共 '+deckInfo.length
+        +" 種顏色、"+deckInfo.reduce(function(a,x){return a+x.total;},0)
+        +" 張牌，未抽 "
+        +deckInfo.reduce(function(a,x){return a+(state.colorCounts?state.colorCounts[x.key]:0);},0)
+        +" 張；人數最少的顏色輸</p>";
       if(iAmIn&&myPick===undefined){
         html+='<div class="colorcard" style="background:repeating-linear-gradient(45deg,#7a4a12 0 14px,#96600f 14px 28px);">🎁</div>'
           +'<button class="btn-gold big-btn draw-btn">抽一張顏色卡</button>';
@@ -5324,6 +5430,7 @@ function renderPanel(){
           +'<label class="lab">選項 B</label>'
           +'<input type="text" id="customEitherB" maxlength="20" placeholder="例如：狗派" autocomplete="off">'
           +'<button class="btn-gold big-btn" id="submitEitherQBtn">投稿這一題 ✍️</button>'
+          +submitStatusHtml(e2)
           +'<p class="hint">'
           +(state.qCountMode==="per"?"每人出 "+(state.qPer||1)+" 題。"
             :"每人保底 1 題，其餘先搶先贏（每人最多投 5 題，投得快可多被採用）。")
@@ -5487,6 +5594,7 @@ function renderPanel(){
           +'<label class="lab">❌ 錯誤選項 2</label>'
           +'<input type="text" id="customQWrong2" maxlength="20" placeholder="阿里山" autocomplete="off">'
           +'<button class="btn-gold big-btn" id="submitQuizQBtn">投稿這一題 ✍️</button>'
+          +submitStatusHtml(qz)
           +'<p class="hint">'
           +(state.qCountMode==="per"?"每人出 "+(state.qPer||1)+" 題。"
             :"每人保底 1 題，其餘先搶先贏（每人最多投 5 題，投得快可多被採用）。")
@@ -5777,7 +5885,7 @@ function renderPanel(){
       +'<div class="battle-list">'+om.order.map(function(id){
           var p=playerById(id);
           var face=om.stage==="done"&&id===om.loserId?"👻 鬼牌在這裡！💀"
-            :(om.safe.indexOf(id)>=0?"✅ 安全出完":"🂠 剩 "+(om.counts[id]||0)+" 張");
+            :(om.safe.indexOf(id)>=0?"✅ 安全出完":"🂠 "+(om.counts[id]||0));
           return '<div class="battle-row'+(om.stage==="done"&&id===om.loserId?" loser":"")+'">'
             +avatarHtml(p,"ava-sm")+'<span class="grow">'+esc(p?p.name:"")
             +(id===myId?"（你）":"")
@@ -5832,7 +5940,7 @@ function renderPanel(){
     html+='<div class="battle-list">'+ht.order.map(function(id){
         var p=playerById(id);
         var face=ht.stage==="done"&&id===ht.loserId?"💀 最後剩牌"
-          :(ht.out.indexOf(id)>=0?"✅ 安全":"🂠 剩 "+(ht.counts[id]||0)+" 張")
+          :(ht.out.indexOf(id)>=0?"✅ 安全":"🂠 "+(ht.counts[id]||0))
           +(ht.slaps.indexOf(id)>=0?" 🖐️已拍":"");
         return '<div class="battle-row'+(ht.stage==="done"&&id===ht.loserId?" loser":"")+'">'
           +avatarHtml(p,"ava-sm")+'<span class="grow">'+esc(p?p.name:"")
@@ -6001,7 +6109,8 @@ function renderPanel(){
       if(new Set([ans,w1,w2].map(function(x){return x.toLowerCase();})).size<3){
         toast("三個選項不能重複 ✍️");return;}
       sendAction({type:"submitCustomQ",q:q,answer:ans,wrong1:w1,wrong2:w2});
-      ["customQText","customQAns","customQWrong1","customQWrong2"].forEach(function(id){$(id).value="";});
+      ["customQText","customQAns","customQWrong1","customQWrong2"].forEach(function(id){
+        $(id).value="";delete inputDrafts[id];});
       toast("投稿成功 ✍️ 可以再出一題");
     }else{
       var oa=$("customEitherA").value.trim(),ob=$("customEitherB").value.trim();
@@ -6009,6 +6118,7 @@ function renderPanel(){
       if(oa.toLowerCase()===ob.toLowerCase()){toast("兩個選項不能一樣 ✍️");return;}
       sendAction({type:"submitCustomQ",a:oa,b:ob});
       $("customEitherA").value="";$("customEitherB").value="";
+      delete inputDrafts.customEitherA;delete inputDrafts.customEitherB;
       toast("投稿成功 ✍️ 可以再出一題");
     }
   };
@@ -6016,6 +6126,9 @@ function renderPanel(){
   if(startCQ)startCQ.onclick=function(){hostStartCustomQs();};
   document.querySelectorAll("[data-qmode]").forEach(function(b){
     b.onclick=function(){hostQuestionMode=b.getAttribute("data-qmode");syncSettings();renderPanel();};
+  });
+  document.querySelectorAll("[data-betteam]").forEach(function(b){
+    b.onclick=function(){sendAction({type:"betTeam",value:b.getAttribute("data-betteam")});};
   });
   document.querySelectorAll("[data-rps]").forEach(function(b){
     b.onclick=function(){sendAction({type:"pick",value:b.getAttribute("data-rps")});};

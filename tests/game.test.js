@@ -226,8 +226,9 @@ async function waitFor(cond, timeout = 15000) {
   const blues = w.state.selectedIds.filter(id => w.state.teams[id] === 'blue');
   ok('teamRps balanced teams', Math.abs(reds.length - blues.length) <= 1
      && reds.length + blues.length === w.state.selectedIds.length);
-  w.eval(`state.selectedIds.forEach(function(id){
-    state.picks[id]=state.teams[id]==="red"?"rock":"scissors";});judgeBattle();`);
+  w.eval(`state.teamRps.pairs.forEach(function(pair){
+    state.picks[pair[0]]="rock";state.picks[pair[1]]="scissors";
+    teamRpsMaybeNext();});`);
   ok('teamRps losing team all losers', w.state.phase === 'battleResult'
      && blues.every(id => w.state.losers.includes(id))
      && w.state.losers.length === blues.length);

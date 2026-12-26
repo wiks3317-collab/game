@@ -654,3 +654,17 @@
     #drawCanvas{width:min(100%,280px,40dvh);}
     body.kb-open #drawCanvas{width:min(100%,220px,30dvh);}
   }
+
+  .submit-status{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0;}
+  .submit-chip{font-size:13px;font-weight:800;padding:5px 10px;border-radius:999px;
+    background:var(--surface-on-dark);border:1px solid var(--hairline-on-dark);}
+  .submit-chip.last{background:var(--gold,#f5c542);color:#1a1207;}
+  /* 連點頁固定高度不捲動 */
+  #controlPanel.as-modal:has(#tapPad),#controlPanel.as-modal:has(#tapStart){
+    overflow:hidden;height:min(92dvh,calc(var(--vvh,100dvh) - 16px));}
+  /* 鍵盤開啟：面板貼齊可視區（鍵盤上方），內容內部捲動不抽動 */
+  body.kb-open #controlPanel.as-modal{
+    top:calc(var(--vvtop,0px) + 4px);transform:translateX(-50%);
+    height:calc(var(--vvh,100dvh) - 8px);max-height:calc(var(--vvh,100dvh) - 8px);}
+  body.kb-open #drawCanvas{width:min(72vw,240px);height:min(72vw,240px);}
+  #drawCanvas{height:auto;max-height:44dvh;}
