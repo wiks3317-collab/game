@@ -624,3 +624,6 @@
     .big-display{font-size:44px!important;}
     .tap-pad,.reaction-pad{min-height:150px!important;}
   }
+  .qbank button.sel{background:var(--gold,#f5c542);color:#1a1207;
+    border:3px solid #fff;outline:3px solid var(--gold,#f5c542);
+    box-shadow:0 0 0 2px rgba(0,0,0,.35),0 6px 18px rgba(245,197,66,.45);}
