@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261226a"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261226b"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -3809,9 +3809,8 @@ function startPenalty(loserIds,ret){
   broadcast();render();demoAuto();
 }
 function penaltyBtnHtml(loserIds){
-  if(!state.penaltyTd||!loserIds||!loserIds.length)return "";
-  return '<button class="btn-red big-btn penaltyBtn" data-losers="'
-    +loserIds.join(",")+'">😈 立即輸家真心話大冒險（'+loserIds.length+' 人）</button>';
+  /* 成績總結停留，主持人按面板下方「下一步」才進懲罰，不再放立即按鈕 */
+  return "";
 }
 function partyFinish(title,lines,loserIds){
   state.phase="partyResult";
@@ -5053,9 +5052,6 @@ function renderPanel(){
       html+='<p class="hint">輸家各喝 1 🍺（懲罰開關關閉，只喝酒）。</p>';
     }
     if(isHost){
-      html+='<button class="btn-red big-btn" id="nextBattleBtn">'
-        +(state.tie?"▶️ 立即再決勝一次":state.penaltyTd
-          ?"😈 立即輸家真心話大冒險 →":"▶️ 立即下一輪")+"</button>";
       if(!state.tie&&state.penaltyTd)
         html+='<div class="host-tools"><button class="btn-ghost continueBtn">⏭️ 跳過懲罰，直接下一輪</button></div>';
     }else html+='<p class="hint">結算中，等主持人按下一步…</p>';
