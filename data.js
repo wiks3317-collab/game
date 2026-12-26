@@ -359,13 +359,14 @@ var MODES = {
   poker:{label:"撲克牌比大小",emoji:"🃏",diff:"簡單",desc:"各抽一張，牌面最小的輸"},
   reaction:{label:"反應速度",emoji:"⚡",diff:"中等",desc:"起跑燈熄滅變綠立刻按，最慢的輸，搶跑直接輸"},
   tap:{label:"連點比賽",emoji:"👆",diff:"簡單",desc:"10 秒連點，點最少的人輸"},
+  stopwatch:{label:"停錶挑戰",emoji:"⏱️",diff:"中等",desc:"憑感覺停在 5.00 秒，離目標最遠的人輸"},
   physical:{label:"實體挑戰",emoji:"🏃",diff:"中等",desc:"手機出題、現場真人對決，主持人判定輸家"},
   team:{label:"分隊連點協力",emoji:"🔴🔵",diff:"團隊",desc:"分紅藍兩隊，10 秒連點累積，總數少的全隊輸"},
   teamDice:{label:"團隊骰子比大小",emoji:"🎲🔴🔵",diff:"團隊",desc:"分紅藍兩隊各擲骰子，總點數少的全隊輸"},
   teamReaction:{label:"團隊反應速度",emoji:"⚡🔴🔵",diff:"團隊",desc:"分紅藍兩隊比反應，總時間慢的全隊輸，搶跑重罰"},
   teamRps:{label:"團隊猜拳",emoji:"✊🔴🔵",diff:"團隊",desc:"分紅藍兩隊同時出拳，跨隊兩兩對決計分，總分少的全隊輸"}
 };
-var MODE_ORDER = ["rps","color","dice","poker","reaction","tap","physical","team","teamDice","teamReaction","teamRps"];
+var MODE_ORDER = ["rps","color","dice","poker","reaction","tap","stopwatch","physical","team","teamDice","teamReaction","teamRps"];
 function isTeamMode(m){return m==="team"||m==="teamDice"||m==="teamReaction"||m==="teamRps";}
 function isBattleGame(k){return MODE_ORDER.indexOf(k)>=0;}
 var GAME_TYPES = {
@@ -378,9 +379,9 @@ var GAME_TYPES = {
   seven:{label:"逢數過",emoji:"🧮",desc:"輪流數數，碰到指定數字要敲桌子"},
   idiom:{label:"成語接龍",emoji:"🐉",desc:"接不上或投降的人喝"},
   quiz:{label:"冷知識搶答",emoji:"🧠",desc:"搶答選擇題，答錯喝"},
-  draw:{label:"你畫我猜",emoji:"🎨",desc:"一人畫圖、大家搶答"},
   avg:{label:"平均數對決",emoji:"🎯",desc:"猜平均數×0.8，離最遠的人輸"},
   tap:{label:"連點比賽",emoji:"👆",desc:"10 秒連點，點最少的人輸"},
+  stopwatch:{label:"停錶挑戰",emoji:"⏱️",desc:"憑感覺停在 5.00 秒，離目標最遠的人輸"},
   liar:{label:"吹牛大王",emoji:"🎲",desc:"擲骰喊價，抓吹牛的人（可選 1 是否為萬用牌）"},
   diceBomb:{label:"擲骰子數字炸彈",emoji:"🎲💣",desc:"擲骰總點數是炸彈，輪流喊 +1~3，喊到炸彈的人輸"},
   pokerBomb:{label:"撲克牌數字炸彈",emoji:"🃏💣",desc:"自己的牌自己看不到，喊中自己牌面點數的人輸"},
@@ -399,12 +400,12 @@ var GAME_TYPES = {
 };
 var GAME_GROUPS = [
   {label:"🎭 真心話大冒險",keys:["td"]},
-  {label:"🎉 派對遊戲",keys:["password","undercover","either","describe","king","seven","idiom","quiz","draw","avg","liar","diceBomb","pokerBomb","oldMaid","heart"]},
-  {label:"⚔️ 決勝小遊戲",keys:["rps","color","dice","poker","reaction","tap","physical"]},
+  {label:"🎉 派對遊戲",keys:["password","undercover","either","describe","king","seven","idiom","quiz","avg","liar","diceBomb","pokerBomb","oldMaid","heart"]},
+  {label:"⚔️ 決勝小遊戲",keys:["rps","color","dice","poker","reaction","tap","stopwatch","physical"]},
   {label:"🔴🔵 團隊遊戲",keys:["team","teamDice","teamReaction","teamRps"]}
 ];
 var GAME_MIN = {td:1,password:2,undercover:4,either:3,describe:3,king:3,seven:2,
-  idiom:2,quiz:2,draw:3,avg:3,tap:2,liar:2,rps:2,color:2,dice:2,poker:2,
+  idiom:2,quiz:2,avg:3,tap:2,stopwatch:2,liar:2,rps:2,color:2,dice:2,poker:2,
   reaction:2,physical:2,diceBomb:2,pokerBomb:2,oldMaid:2,heart:2,team:4,teamDice:4,teamReaction:4,teamRps:4};
 var IDIOM_STARTS = ["一心一意","三心二意","五顏六色","七上八下","九牛一毛","十全十美",
   "天長地久","山明水秀","風和日麗","心想事成","馬到成功","龍馬精神","虎頭蛇尾","雞飛狗跳"];

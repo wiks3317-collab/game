@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261226g"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261226h"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -2299,6 +2299,16 @@ function judgeBattle(){
     var vs=ids.map(val),mn=Math.min.apply(null,vs),mx=Math.max.apply(null,vs);
     if(mn===mx){tieBattle(mode==="dice"?"大家點數一樣，平手重擲 🎲":"大家牌面一樣大，平手重抽 🃏");return;}
     finishBattle(ids.filter(function(id){return val(id)===mn;}));
+  }else if(mode==="stopwatch"){
+    var target=5000;
+    var worst=Math.max.apply(null,ids.map(function(id){
+      return Math.abs((state.picks[id]||0)-target);}));
+    var losers=ids.filter(function(id){
+      return Math.abs((state.picks[id]||0)-target)===worst;});
+    ids.forEach(function(id){
+      if(losers.indexOf(id)<0){var p=playerById(id);if(p)p.points=(p.points||0)+1;}
+    });
+    finishBattle(losers,"⏱️ 停錶挑戰：離 5.00 秒最遠的人輸！");
   }else if(mode==="tap"){
     var counts=ids.map(function(id){return state.picks[id]||0;});
     var mn2=Math.min.apply(null,counts),mx2=Math.max.apply(null,counts);
@@ -2563,6 +2573,9 @@ function handleAction(pid,msg){
       state.picks[pid]=1+Math.floor(Math.random()*6);
     }else if(state.mode==="poker"&&state.picks[pid]===undefined){
       state.picks[pid]=drawFromDeck();
+    }else if(state.mode==="stopwatch"&&state.picks[pid]===undefined){
+      var sms=parseInt(msg.value,10);
+      state.picks[pid]=isNaN(sms)?99999:Math.max(0,Math.min(30000,sms));
     }else if((state.mode==="reaction"||state.mode==="teamReaction")&&state.picks[pid]===undefined){
       var ms=parseInt(msg.value,10);
       state.picks[pid]=isNaN(ms)?9999:Math.max(0,Math.min(9999,ms));
@@ -4719,6 +4732,8 @@ function pickResultHtml(id,reveal){
   }
   if(state.mode==="reaction"||state.mode==="teamReaction")return pick>=9999?"💥 搶跑":"⚡ "+pick+" ms";
   if(state.mode==="team"||state.mode==="tap")return "👆 "+pick+" 下";
+  if(state.mode==="stopwatch")return "⏱️ "+(pick/1000).toFixed(2)+" 秒（差 "
+    +(Math.abs(pick-5000)/1000).toFixed(2)+"）";
   return "";
 }
 function submitStatusHtml(obj){
@@ -5167,6 +5182,16 @@ function renderPanel(){
       }else{
         html+='<p class="hint">'+(iAmIn?"放下手機，現場對決！主持人會判定輸家 🏃":"你這輪沒被選中，幫忙當裁判看戲 🍿")+"</p>";
       }
+    }else if(state.mode==="stopwatch"){
+      if(iAmIn&&myPick===undefined){
+        html+='<div class="big-display">⏱️</div>'
+          +'<p class="hint" style="text-align:center;">目標 <b style="color:var(--gold)">5.00 秒</b>，按開始後計時器消失，憑感覺按停！</p>'
+          +'<button class="reaction-pad waiting" id="stopwatchPad">▶️ 開始</button>';
+      }else if(iAmIn){
+        html+='<div class="big-display">⏱️</div>'
+          +'<p class="hint" style="text-align:center;">你停在 <b style="color:var(--gold)">'
+          +(myPick/1000).toFixed(2)+' 秒</b>，等其他人…</p>';
+      }else html+='<p class="hint">你這輪沒被選中，看戲就好 🍿</p>';
     }else if(state.mode==="team"||state.mode==="tap"){
       var totals={red:0,blue:0},doneCount={red:0,blue:0},teamCount={red:0,blue:0};
       state.selectedIds.forEach(function(id){
@@ -6134,6 +6159,23 @@ function renderPanel(){
     b.onclick=function(){sendAction({type:"pick",value:b.getAttribute("data-rps")});};
   });
   var draw=document.querySelector(".draw-btn");if(draw)draw.onclick=function(){sendAction({type:"pick"});};
+  var swPad=$("stopwatchPad");
+  if(swPad){
+    var swStart=0;
+    swPad.onpointerdown=function(e){
+      e.preventDefault();
+      if(!swStart){
+        swStart=Date.now();
+        swPad.classList.remove("waiting");swPad.classList.add("go");
+        swPad.innerHTML="⏱️ 計時中…<br><small style='font-size:15px;'>憑感覺停在 5.00 秒</small>";
+      }else{
+        var ms=Date.now()-swStart;
+        swPad.classList.remove("go");swPad.classList.add("pressed");
+        swPad.innerHTML="⏱️ "+(ms/1000).toFixed(2)+" 秒<br><small style='font-size:15px;'>已記錄，等其他人…</small>";
+        sendAction({type:"pick",value:ms});
+      }
+    };
+  }
   var pad=$("reactionPad");
   if(pad){
     var reactionPressed=false;
