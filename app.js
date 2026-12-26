@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261226f"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261226g"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -4253,7 +4253,7 @@ function initBattle(){
     var counts=[],remain=n;
     for(var ci=0;ci<colorN;ci++){
       var left=colorN-ci;
-      var take=ci===0?Math.ceil(n/2):Math.max(1,Math.floor(remain/left));
+      var take=ci===0?Math.floor(n/2)+1:Math.max(1,Math.floor(remain/left));
       if(ci===colorN-1)take=remain;
       counts.push(take);remain-=take;
     }
