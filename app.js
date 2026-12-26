@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261226b"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261226c"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -5184,9 +5184,8 @@ function renderPanel(){
     });
     var allDone=state.losers.every(function(id){return state.cards[id]&&state.cards[id].resolved;});
     if(isHost){
-      html+='<button class="btn-gold big-btn" id="nextRoundBtn" '+(allDone?"":"disabled")+">"
-        +(allDone?"▶️ 立即下一輪":"等大家完成挑戰…")+"</button>";
-      if(!allDone)html+='<div class="host-tools"><button class="btn-ghost" id="skipRoundBtn">⏭️ 跳過懲罰，直接下一輪</button></div>';
+      if(!allDone)html+='<p class="hint" style="text-align:center;">等大家完成挑戰…</p>'
+        +'<div class="host-tools"><button class="btn-ghost" id="skipRoundBtn">⏭️ 跳過懲罰，直接下一輪</button></div>';
     }else if(allDone){
       html+='<p class="hint">懲罰完成，等主持人按下一步 🎡</p>';
     }
