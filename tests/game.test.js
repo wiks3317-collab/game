@@ -367,15 +367,17 @@ async function waitFor(cond, timeout = 15000) {
   w.eval('state.picks={};'); // 清掉示範玩家舊計時器可能先出的招
   contIds.forEach(id => w.eval(
     `handleAction("${id}",{type:"pick",value:"${id === w.myId ? 'rock' : 'scissors'}"});`));
-  ok('battle result schedules auto penalty', w.state.phase === 'battleResult'
-     && w.state.nextAt > Date.now() && w.state.losers.length === contIds.length - 1);
-  ok('battle auto enters penalty', await waitFor(() => w.state.phase === 'choose'));
+  ok('battle result waits host next', w.state.phase === 'battleResult'
+     && !!w.state.nextLabel && w.state.losers.length === contIds.length - 1);
+  w.eval('hostGoNext();');
+  ok('battle host next enters penalty', await waitFor(() => w.state.phase === 'choose'));
   w.state.losers.slice().forEach(id =>
     w.eval(`handleAction("${id}",{type:"choose",value:"truth"});`));
   ok('battle penalty cards dealt', await waitFor(() => w.state.phase === 'card'));
   w.state.losers.slice().forEach(id =>
     w.eval(`handleAction(myId,{type:"resolve",how:"done",target:"${id}"});`));
-  ok('battle auto next round same game/participants', await waitFor(() => w.state.phase === 'battle'
+  w.eval('hostGoNext();');
+  ok('battle host next round same game/participants', await waitFor(() => w.state.phase === 'battle'
      && w.state.round === contRound + 1) && w.state.phase === 'battle'
      && w.state.mode === 'rps'
      && JSON.stringify(w.state.selectedIds) === JSON.stringify(contIds)
@@ -390,9 +392,10 @@ async function waitFor(cond, timeout = 15000) {
   const pwIds = w.state.selectedIds.slice();
   const pwRound = w.state.round;
   w.eval('handleAction(pwCurrentId(),{type:"pwGuess",value:hostPwSecret});');
-  ok('party result schedules auto next', w.state.phase === 'partyResult'
-     && w.state.nextAt > Date.now());
-  ok('party auto next round same game/participants', await waitFor(() => w.state.round >= pwRound + 1
+  ok('party result waits host next', w.state.phase === 'partyResult'
+     && !!w.state.nextLabel);
+  w.eval('hostGoNext();');
+  ok('party host next round same game/participants', await waitFor(() => w.state.round >= pwRound + 1
      && (w.state.phase === 'password' || w.state.phase === 'partyResult'))
      && JSON.stringify(w.state.selectedIds) === JSON.stringify(pwIds)
      && w.state.round >= pwRound + 1);
@@ -404,19 +407,21 @@ async function waitFor(cond, timeout = 15000) {
   w.eval('state.diceBomb.current=state.diceBomb.target-1;render();');
   const bombTurn = w.eval('diceBombCurrentId()');
   w.eval(`handleAction("${bombTurn}",{type:"bombCount",value:1});`);
-  ok('bomb auto enters penalty', await waitFor(() => w.state.phase === 'choose')
+  w.eval('hostGoNext();');
+  ok('bomb host next enters penalty', await waitFor(() => w.state.phase === 'choose')
      && w.state.phase === 'choose'
      && w.state.losers.includes(bombTurn));
   w.eval(`handleAction("${bombTurn}",{type:"choose",value:"dare"});`);
   await waitFor(() => w.state.phase === 'card');
   w.eval(`handleAction(myId,{type:"resolve",how:"drink",target:"${bombTurn}"});`);
+  w.eval('hostGoNext();');
   const bombNext = await waitFor(() => w.state.phase === 'diceBomb'
      && w.state.diceBomb && w.state.diceBomb.round === 2);
   // 下一局由輸家先喊；示範玩家的舊計時器可能已替輸家喊了第一下，
   // 此時輪次已往後移一格且 current>0，同樣證明輸家先手
   const bombOrder = w.state.diceBomb ? w.state.diceBomb.order : [];
   const bombTurnIdx = bombOrder.indexOf(bombTurn);
-  ok('bomb auto next round loser starts', bombNext && w.state.phase === 'diceBomb'
+  ok('bomb host next round loser starts', bombNext && w.state.phase === 'diceBomb'
      && w.state.diceBomb.stage === 'play' && w.state.diceBomb.round === 2
      && (w.eval('diceBombCurrentId()') === bombTurn
          || (w.state.diceBomb.current > 0
@@ -429,13 +434,11 @@ async function waitFor(cond, timeout = 15000) {
   w.eval('state.picks={};');
   w.state.selectedIds.slice().forEach(id => w.eval(
     `handleAction("${id}",{type:"pick",value:"${id === w.myId ? 'rock' : 'scissors'}"});`));
-  ok('countdown pending before end', w.state.phase === 'battleResult'
-     && w.state.nextAt > Date.now());
-  const autoDeadline = w.state.nextAt;
+  ok('pending next before end', w.state.phase === 'battleResult'
+     && !!w.state.nextLabel);
   w.eval('hostEndGame();');
-  await waitFor(() => Date.now() > autoDeadline + 150);
-  ok('host end intercepts auto next', w.state.phase === 'lobby'
-     && w.state.nextAt === 0);
+  ok('host end clears pending next', w.state.phase === 'lobby'
+     && !w.state.nextLabel);
   w.eval('AUTO_NEXT_MS=3500;hostPenaltyTd=true;hostQuestionMode="picker";');
 
 

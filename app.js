@@ -558,7 +558,7 @@ var hostAutoTimer = null, hostAutoToken = 0, AUTO_NEXT_MS = 3500; /* 結算停�
 /* 本機互動暫存（不進 state） */
 var chooseSel = {key:"",type:"truth"};
 var pickLevelSel = {key:"",level:2}; /* 出題官本機選的尺度上限 */
-var pickCatSel = "all"; /* 出題官本機選的題目分類篩選 */
+var pickCatSel = "all";var pickSelQ=null; /* 出題官本機選的題目分類篩選 */
 var Q_CATS = [["all","全部","🎲"],["感情","感情","💘"],["爆料","爆料","😈"],["搞笑","搞笑","🤣"],["日常","日常","🌿"],["刺激","刺激","🔥"]];
 function questionCat(q){
   if(q[3])return q[3];
@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261225j"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261226a"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -1541,6 +1541,7 @@ function guestStateFor(pid,st){
   g.usedDare=(st.usedDare||[]).slice();
   g.deck=[]; /* 牌堆順序永遠不送客人 */
   g.reactionDelay=0; /* 綠燈毫秒不送客人 */
+  g.reactionLights=st.reactionLights||0;
   g.reactionGo=st.phase==="battle"
     &&(st.mode==="reaction"||st.mode==="teamReaction")
     &&!!st.reactionGoAt&&Date.now()>=st.reactionGoAt;
@@ -1615,7 +1616,7 @@ var PHASE_LABELS={lobby:"大廳等待",spinning:"轉盤抽人",pickSpin:"轉盤�
   pickQuestion:"出題官挑題",card:"懲罰題目卡",partyResult:"結算",
   password:"終極密碼",undercover:"誰是臥底",either:"二選一默契考驗",
   describe:"你說我猜",king:"國王遊戲",seven:"逢數過",idiom:"成語接龍",
-  quiz:"冷知識搶答",draw:"你畫我猜",elim:"命運淘汰賽",avg:"平均數淘汰賽",
+  quiz:"冷知識搶答",draw:"你畫我猜",elim:"命運淘汰賽",avg:"平均數對決",
   liar:"吹牛大王",diceBomb:"擲骰子數字炸彈",pokerBomb:"撲克牌數字炸彈",
   oldMaid:"抽鬼牌",heart:"心臟病"};
 function tvGameLabel(){
@@ -1898,10 +1899,9 @@ function renderTv(){
   });
   var recentLosers=st.losers.length?st.losers:(st.prevLosers||[]);
   var countdown="";
-  if(st.nextAt){
+  if(st.nextLabel){
     var remain=Math.max(0,Math.ceil((st.nextAt-(Date.now()+clockOffset))/1000));
-    countdown='<div class="tv-countdown">⏳ <span class="countdown" data-ends-at="'
-      +st.nextAt+'">'+remain+"</span> 秒後自動"+esc(st.nextLabel||"下一輪")+"</div>";
+    countdown='<div class="tv-countdown">⏳ 等主持人按下一步：'+esc(st.nextLabel||"下一輪")+"</div>";
   }
   box.innerHTML=
     '<div class="tv-head"><div class="tv-title">'+esc(tvGameLabel())+"</div>"
@@ -2160,9 +2160,25 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
 
 /* ============ 遊戲邏輯（主持人執行） ============ */
 function eligiblePickers(targetId){
+  var assigned=state.pickAssign&&state.pickAssign[targetId];
+  if(assigned&&assigned!==targetId&&playerById(assigned))return [assigned];
   return (state.prevLosers||[]).filter(function(id){
     return id!==targetId&&!!playerById(id);
   });
+}
+/* 一位出題人對應一位輸家：上局輸家洗牌後逐一配對，不夠時再洗一輪 */
+function buildPickAssign(loserIds){
+  var pickers=shuffle((state.prevLosers||[]).filter(function(id){return !!playerById(id);}));
+  var assign={};
+  if(!pickers.length)return assign;
+  var pool=pickers.slice();
+  loserIds.forEach(function(target){
+    if(!pool.length)pool=shuffle(pickers.slice());
+    var idx=pool.findIndex(function(id){return id!==target;});
+    if(idx<0){assign[target]=null;return;}
+    assign[target]=pool.splice(idx,1)[0];
+  });
+  return assign;
 }
 function makeCard(type,level,text,pickedBy,custom){
   return {type:type,level:level,text:text,penalty:penaltyFor(level),
@@ -2188,6 +2204,7 @@ function drawRandomCard(type,level){
 }
 function dealAfterChoices(){
   state.cards={};state.pickQueue=[];
+  state.pickAssign=buildPickAssign(state.losers);
   state.losers.forEach(function(id){
     if(state.questionMode==="picker"&&eligiblePickers(id).length){
       state.pickQueue.push(id);
@@ -2242,6 +2259,13 @@ function judgeBattle(){
     var vs=ids.map(val),mn=Math.min.apply(null,vs),mx=Math.max.apply(null,vs);
     if(mn===mx){tieBattle(mode==="dice"?"大家點數一樣，平手重擲 🎲":"大家牌面一樣大，平手重抽 🃏");return;}
     finishBattle(ids.filter(function(id){return val(id)===mn;}));
+  }else if(mode==="tap"){
+    var counts=ids.map(function(id){return state.picks[id]||0;});
+    var mn2=Math.min.apply(null,counts),mx2=Math.max.apply(null,counts);
+    if(mn2===mx2){tieBattle("大家都點了 "+mn2+" 下，平手再戰 👆");return;}
+    finishBattle(ids.filter(function(id){return (state.picks[id]||0)===mn2;}),
+      "點最少的是："+ids.filter(function(id){return (state.picks[id]||0)===mn2;})
+        .map(function(id){return playerById(id).name;}).join("、")+"（"+mn2+" 下）！👆");
   }else if(mode==="reaction"){
     var ms=ids.map(function(id){return state.picks[id];});
     var slowest=Math.max.apply(null,ms);
@@ -2294,7 +2318,7 @@ function fillOfflinePick(id){
   else if(state.mode==="dice"||state.mode==="teamDice")state.picks[id]=1+Math.floor(Math.random()*6);
   else if(state.mode==="poker")state.picks[id]=drawFromDeck();
   else if(state.mode==="reaction"||state.mode==="teamReaction")state.picks[id]=9999;
-  else if(state.mode==="team")state.picks[id]=0;
+  else if(state.mode==="team"||state.mode==="tap")state.picks[id]=0;
   else if(state.mode==="teamRps")state.picks[id]=["rock","scissors","paper"][Math.floor(Math.random()*3)];
 }
 function checkBattleDone(){
@@ -2355,7 +2379,7 @@ function advanceOffline(pid){
     state.message=(cp?cp.name:"")+" 離線，自動罰酒 "+state.cards[pid].penalty+" 🍺";
     if(state.losers.every(function(id){
         return state.cards[id]&&state.cards[id].resolved;})){
-      state.message+="　懲罰完成，即將自動下一輪 🎡";
+      state.message+="　懲罰完成，等主持人按下一步 🎡";
       scheduleAutoNext(function(){continueAfterPenalty();},"下一輪");
     }
   }else if(state.phase==="undercover"&&state.uc){
@@ -2494,7 +2518,7 @@ function handleAction(pid,msg){
     }else if((state.mode==="reaction"||state.mode==="teamReaction")&&state.picks[pid]===undefined){
       var ms=parseInt(msg.value,10);
       state.picks[pid]=isNaN(ms)?9999:Math.max(0,Math.min(9999,ms));
-    }else if(state.mode==="team"&&state.picks[pid]===undefined){
+    }else if((state.mode==="team"||state.mode==="tap")&&state.picks[pid]===undefined){
       var taps=parseInt(msg.value,10);
       state.picks[pid]=isNaN(taps)?0:Math.max(0,Math.min(400,taps));
     }else return;
@@ -2567,7 +2591,7 @@ function handleAction(pid,msg){
       state.message=tp.name+" 完成挑戰，+"+c2.points+" ⭐";
     }
     if(state.losers.every(function(id){return state.cards[id]&&state.cards[id].resolved;})){
-      state.message+="　懲罰完成，即將自動下一輪 🎡";
+      state.message+="　懲罰完成，等主持人按下一步 🎡";
       scheduleAutoNext(function(){continueAfterPenalty();},"下一輪");
     }
   }else return;
@@ -2614,6 +2638,9 @@ function startKingRound(){
     broadcast();render();
     return;
   }
+  /* 國王遊戲全員參加，號碼才會到人數-1 */
+  var actIds=activePlayers().map(function(p){return p.id;});
+  if(actIds.length>=state.selectedIds.length)state.selectedIds=actIds;
   var kingId=state.selectedIds[Math.floor(Math.random()*state.selectedIds.length)];
   var others=shuffle(state.selectedIds.filter(function(id){return id!==kingId;}));
   hostKingNums={};
@@ -2766,11 +2793,11 @@ function rollDiceBomb(starterId,round){
   var si=order.indexOf(starterId);if(si<0)si=0;
   var count=clampBombDice(ids.length),dice=[],target=0;
   for(var i=0;i<count;i++){var d=1+Math.floor(Math.random()*6);dice.push(d);target+=d;}
-  state.diceBomb={stage:"play",order:order,turn:si,current:0,dice:dice,target:target,
+  state.diceBomb={stage:"play",order:order,turn:si,current:count,dice:dice,target:target,
     diceCount:count,round:round||1,loserId:null,lastCall:null};
   state.phase="diceBomb";
   state.message="🎲💣 第 "+state.diceBomb.round+" 局：擲了 "+count+" 顆骰子，總點數 "
-    +target+" 就是炸彈！從 "+playerById(order[si]).name+" 開始，輪流喊 +1~3，喊到或超過 "
+    +target+" 就是炸彈！從 "+count+" 開始數，"+playerById(order[si]).name+" 先喊，輪流喊 +1~3，喊到或超過 "
     +target+" 的人輸 💥";
 }
 function diceBombCurrentId(){
@@ -3481,23 +3508,10 @@ function avgMaybeReveal(){
   if(outs.length>=voters.length)outs=[outs[0]];
   av.stage="reveal";
   av.result={target:Math.round(target*10)/10,picks:Object.assign({},hostAvgPicks),outs:outs};
-  outs.forEach(function(id){
-    av.alive=av.alive.filter(function(x){return x!==id;});
-    av.outOrder.push(id);
-  });
-  if(av.alive.length===1){
-    var winner=playerById(av.alive[0]);
-    winner.points=(winner.points||0)+5;
-    partyFinish("🏆 最終贏家是 "+winner.name+"！",
-      ["淘汰順序："+av.outOrder.map(function(id){return playerById(id).name;}).join(" → "),
-       "交換禮物建議：照淘汰順序挑禮物，贏家最後壓軸（或贏家先挑，主持人決定）",
-       winner.name+" +5 ⭐"],av.outOrder.slice(0,1));
-  }else{
-    state.message="目標數字 "+av.result.target+"，"
-      +outs.map(function(id){return playerById(id).name;}).join("、")
-      +" 離最遠被淘汰！剩下 "+av.alive.length+" 人";
-    scheduleAutoNext(function(){hostAvgNext();},"下一輪淘汰");
-  }
+  state.message="目標數字 "+av.result.target+"，"
+    +outs.map(function(id){return playerById(id).name;}).join("、")
+    +" 離最遠，輸了！";
+  autoAfterResult(outs);
   return true;
 }
 function hostAvgNext(){
@@ -3505,7 +3519,7 @@ function hostAvgNext(){
   cancelAutoNext();
   hostAvgPicks={};
   av.stage="pick";av.pickedIds=[];av.result=null;av.round++;
-  state.message="平均數淘汰賽第 "+av.round+" 輪：秘密選 0~100，離平均×0.8 最遠淘汰 🎯";
+  state.message="平均數對決第 "+av.round+" 輪：秘密選 0~100，離平均×0.8 最遠的人輸 🎯";
   broadcast();render();demoAuto();
 }
 function liarRoll(starterId){
@@ -3674,22 +3688,27 @@ function sendPrivate(pid,msg){
   });
 }
 /* ============ 連續進行：結算 →（懲罰）→ 自動下一輪，主持人按結束才回大廳 ============ */
+var hostPendingNext=null;
 function cancelAutoNext(){
   hostAutoToken++;
+  hostPendingNext=null;
   if(hostAutoTimer){clearTimeout(hostAutoTimer);hostAutoTimer=null;}
   if(state){state.nextAt=0;state.nextLabel="";}
 }
+/* 不再自動下一局：結算後停住，等主持人按「下一步」 */
 function scheduleAutoNext(fn,label){
   if(role!=="host"||!state)return;
   cancelAutoNext();
-  var token=hostAutoToken;
-  state.nextAt=Date.now()+AUTO_NEXT_MS;
+  hostPendingNext={fn:fn,label:label||"下一輪"};
+  state.nextAt=0;
   state.nextLabel=label||"下一輪";
-  hostAutoTimer=setTimeout(function(){
-    if(token!==hostAutoToken||role!=="host"||!state)return;
-    hostAutoTimer=null;state.nextAt=0;state.nextLabel="";
-    fn();
-  },AUTO_NEXT_MS);
+}
+function hostGoNext(){
+  if(role!=="host"||!hostPendingNext)return;
+  var fn=hostPendingNext.fn;
+  hostPendingNext=null;
+  if(state){state.nextAt=0;state.nextLabel="";}
+  fn();
 }
 function sessionIds(){
   var ids=hostSession&&hostSession.participants?hostSession.participants
@@ -4157,11 +4176,22 @@ function initBattle(){
   /* 綠燈時刻只存主持人 state；到時 broadcast reactionGo 訊號給客人，
      客人提前拿不到毫秒數，無法預先算好搶按 */
   state.reactionGoAt=Date.now()+state.reactionDelay;
+  state.reactionLights=0;
   clearTimeout(reactionGoTimer);
   if(state.mode==="reaction"||state.mode==="teamReaction"){
     var goAt=state.reactionGoAt;
+    /* 起跑燈：5 顆紅燈依序亮起，全部亮完後隨機熄滅變綠 */
+    for(var li=1;li<=5;li++){
+      (function(n){
+        setTimeout(function(){
+          if(!state||state.phase!=="battle"||state.reactionGoAt!==goAt)return;
+          state.reactionLights=n;broadcast();render();
+        },Math.floor(state.reactionDelay*n/6));
+      })(li);
+    }
     reactionGoTimer=setTimeout(function(){
       if(!state||state.phase!=="battle"||state.reactionGoAt!==goAt)return;
+      state.reactionLights=6;
       broadcast();render();
     },state.reactionDelay);
   }
@@ -4658,16 +4688,48 @@ setInterval(function(){
       el.textContent=Math.max(0,Math.ceil((ends-(Date.now()+clockOffset))/1000));
   });
 },500);
+var imeComposing=false,pendingPanelRender=false,lastPanelPhase="";
+document.addEventListener("compositionstart",function(){imeComposing=true;});
+document.addEventListener("compositionend",function(){
+  imeComposing=false;
+  if(pendingPanelRender){pendingPanelRender=false;setTimeout(renderPanel,50);}
+});
+document.addEventListener("focusout",function(e){
+  if(e.target&&e.target.tagName==="INPUT"&&pendingPanelRender){
+    pendingPanelRender=false;setTimeout(renderPanel,80);
+  }
+});
 function renderPanel(){
+  var el=$("controlPanel");
+  /* 打字中（注音組字/輸入框有焦點）不重建面板，避免輸入被打斷跳掉；
+     階段改變時才強制重繪，並保留輸入值 */
+  var active=document.activeElement;
+  var typing=active&&active.tagName==="INPUT"&&el.contains(active)
+    &&(imeComposing||active.value);
+  var panelKey=state?state.phase+"|"+((state.quiz&&state.quiz.stage)||"")
+    +"|"+((state.either&&state.either.stage)||"")
+    +"|"+((state.avg&&state.avg.stage)||"")
+    +"|"+((state.draw&&(state.draw.solvedBy||state.draw.revealed))||"")
+    +"|"+((state.desc&&(state.desc.solvedBy||state.desc.revealed))||"")
+    +"|"+((state.uc&&state.uc.stage)||"")
+    +"|"+((state.idiom&&state.idiom.turn)||"")
+    +"|"+((state.seven&&state.seven.turn)||""):"";
+  if(typing&&panelKey===lastPanelPhase){
+    pendingPanelRender=true;return;
+  }
   clearTimeout(reactionTimer);clearInterval(tapInterval);
-  var el=$("controlPanel"),html="";
+  var savedInputs={};
+  el.querySelectorAll("input[id]").forEach(function(inp){
+    if(inp.value)savedInputs[inp.id]=inp.value;
+  });
+  var html="";
   var keepScroll=el.classList.contains("as-modal")?el.scrollTop:0;
   var isHost=role==="host";
   if(state.phase==="lobby"){
     if(isHost){
       var actN=activePlayers().length;
       html+='<h2>🎡 主持人控制台</h2><p class="hint">目前 '+actN+' 人在房間裡。'
-        +(state.spectatorCount?'📺 '+state.spectatorCount+' 台電視觀戰中（唯讀，不佔名額）。':'')+'朋友還沒進來就把房間碼給他們；人齊了選遊戲開始。遊戲會連續進行下一輪，按結束遊戲才回大廳。</p>'
+        +(state.spectatorCount?'📺 '+state.spectatorCount+' 台電視觀戰中（唯讀，不佔名額）。':'')+'朋友還沒進來就把房間碼給他們；人齊了選遊戲開始。每輪結算後由主持人按下一步繼續，按結束遊戲才回大廳。</p>'
         +'<label class="lab" style="margin-top:14px;">選遊戲</label>';
       var gg=GAME_TYPES[hostGameType],need=GAME_MIN[hostGameType]||2;
       GAME_GROUPS.forEach(function(gr){
@@ -4912,8 +4974,13 @@ function renderPanel(){
           go=!!state.reactionGo;
           if(go&&!reactionLocal.goAt)reactionLocal.goAt=Date.now();
         }
-        html+='<button class="reaction-pad '+(go?"go":"waiting")+'" id="reactionPad">'
-          +(go?"⚡ 按！！！":"🔴 等它變綠…<br><small style='font-size:15px;'>搶跑直接輸</small>")+"</button>";
+        var lights=go?6:(state.reactionLights||0);
+        html+='<div class="start-lights">'
+          +[1,2,3,4,5].map(function(n){
+              return '<span class="start-light'+(go?" green":lights>=n?" red":"")+'"></span>';
+            }).join("")+"</div>"
+          +'<button class="reaction-pad '+(go?"go":"waiting")+'" id="reactionPad">'
+          +(go?"⚡ 按！！！":"🏁 起跑燈亮完熄滅變綠就按<br><small style='font-size:15px;'>搶跑直接輸</small>")+"</button>";
       }else if(iAmIn){
         html+='<div class="big-display">'+(myPick>=9999?"💥":"⚡")+"</div>"
           +'<p class="hint" style="text-align:center;">'
@@ -4938,7 +5005,7 @@ function renderPanel(){
       }else{
         html+='<p class="hint">'+(iAmIn?"放下手機，現場對決！主持人會判定輸家 🏃":"你這輪沒被選中，幫忙當裁判看戲 🍿")+"</p>";
       }
-    }else if(state.mode==="team"){
+    }else if(state.mode==="team"||state.mode==="tap"){
       var totals={red:0,blue:0},doneCount={red:0,blue:0},teamCount={red:0,blue:0};
       state.selectedIds.forEach(function(id){
         var t=state.teams[id];teamCount[t]++;
@@ -4949,7 +5016,7 @@ function renderPanel(){
         }
       });
       if(state.teamTotals)totals=state.teamTotals;
-      html+='<p class="hint" style="text-align:center;font-size:16px;">'
+      if(state.mode==="team")html+='<p class="hint" style="text-align:center;font-size:16px;">'
         +'<span class="team-tag red">紅隊</span> '+totals.red+" 下（"+doneCount.red+"/"+teamCount.red+" 人完成）"
         +'　vs　<span class="team-tag blue">藍隊</span> '+totals.blue+" 下（"+doneCount.blue+"/"+teamCount.blue+" 人完成）</p>";
       if(iAmIn&&myPick===undefined){
@@ -4957,8 +5024,10 @@ function renderPanel(){
         if(tapLocal.key!==tk)tapLocal={key:tk,count:0,started:false,endsAt:0,submitted:false};
         var myTeam=state.teams[myId];
         if(!tapLocal.started){
-          html+='<p class="hint" style="text-align:center;">你是 <span class="team-tag '+myTeam+'">'
-            +(myTeam==="red"?"紅隊":"藍隊")+"</span>，準備好就開始，10 秒內狂點！</p>"
+          html+=(state.mode==="team"
+            ?'<p class="hint" style="text-align:center;">你是 <span class="team-tag '+myTeam+'">'
+              +(myTeam==="red"?"紅隊":"藍隊")+"</span>，準備好就開始，10 秒內狂點！</p>"
+            :'<p class="hint" style="text-align:center;">準備好就開始，10 秒內狂點，點最少的人輸！</p>')
             +'<button class="tap-pad '+(myTeam==="red"?"red-team":"blue-team")+'" id="tapStart">👆 開始連點<span class="tap-count">10 秒</span></button>';
         }else{
           var remain=Math.max(0,(tapLocal.endsAt-Date.now())/1000);
@@ -4968,8 +5037,8 @@ function renderPanel(){
         }
       }else if(iAmIn){
         html+='<div class="big-display">👆</div>'
-          +'<p class="hint" style="text-align:center;">你點了 <b style="color:var(--gold)">'+myPick+" 下</b>，等隊友和對手完成…</p>";
-      }else html+='<p class="hint">你這輪沒被選中，幫兩隊加油 📣</p>';
+          +'<p class="hint" style="text-align:center;">你點了 <b style="color:var(--gold)">'+myPick+" 下</b>，等其他人完成…</p>";
+      }else html+='<p class="hint">你這輪沒被選中，幫大家加油 📣</p>';
     }
     html+=battleRows(false);
     if(isHost&&state.mode!=="physical"){
@@ -4989,7 +5058,7 @@ function renderPanel(){
           ?"😈 立即輸家真心話大冒險 →":"▶️ 立即下一輪")+"</button>";
       if(!state.tie&&state.penaltyTd)
         html+='<div class="host-tools"><button class="btn-ghost continueBtn">⏭️ 跳過懲罰，直接下一輪</button></div>';
-    }else html+='<p class="hint">結算中，即將自動繼續…</p>';
+    }else html+='<p class="hint">結算中，等主持人按下一步…</p>';
   }
 
   else if(state.phase==="choose"){
@@ -5044,7 +5113,7 @@ function renderPanel(){
     if(iAmPicker){
       var bank=bankOf(tch.type),used=usedOf(tch.type);
       var pk2=state.round+"-"+state.spinNonce+"-"+targetId;
-      if(pickLevelSel.key!==pk2){pickLevelSel={key:pk2,level:2};pickCatSel="all";}
+      if(pickLevelSel.key!==pk2){pickLevelSel={key:pk2,level:2};pickCatSel="all";pickSelQ=null;}
       html+='<label class="lab">😈 你決定尺度上限</label><div class="seg seg-3 level-seg">'
         +[1,2,3].map(function(lv){
             return '<button data-picklevel="'+lv+'" class="'+(pickLevelSel.level===lv?"sel":"")+'">'
@@ -5068,7 +5137,8 @@ function renderPanel(){
             if(pickCatSel!=="all"&&questionCat(q)!==pickCatSel)return "";
             if(q[2]&&q[2]!==(state.theme||currentTheme))return "";
             var isUsed=used.indexOf(ix)>=0;
-            return '<button data-pickq="'+ix+'" '+(isUsed?"disabled":"")+">"
+            return '<button data-pickq="'+ix+'" '+(isUsed?"disabled":"")
+              +' class="'+(pickSelQ===ix?"sel":"")+'">'
               +LEVELS[q[1]].icon+" "+esc(q[0])
               +(isUsed?' <span class="used-tag">（已用過）</span>':"")+"</button>";
           }).join("")+"</div>"
@@ -5076,6 +5146,8 @@ function renderPanel(){
             &&(pickCatSel==="all"||questionCat(q)===pickCatSel)
             &&(!q[2]||q[2]===(state.theme||currentTheme));})
           ?"":'<p class="hint">這個分類在目前尺度下沒有題目，換個分類或拉高尺度上限。</p>')
+        +'<button class="btn-gold big-btn" id="pickConfirmBtn" '+(pickSelQ===null?"disabled":"")+">"
+        +(pickSelQ===null?"👆 先點選一題":"✅ 確認送出這一題")+"</button>"
         +'<label class="lab">✍️ 或自己出題</label>'
         +'<input type="text" id="customQ" aria-label="自訂題目" maxlength="80" placeholder="寫一題給 '+esc(target.name)+'…" autocomplete="off">'
         +'<button class="btn-red big-btn" id="customQBtn">送出自訂題目</button>';
@@ -5120,7 +5192,7 @@ function renderPanel(){
         +(allDone?"▶️ 立即下一輪":"等大家完成挑戰…")+"</button>";
       if(!allDone)html+='<div class="host-tools"><button class="btn-ghost" id="skipRoundBtn">⏭️ 跳過懲罰，直接下一輪</button></div>';
     }else if(allDone){
-      html+='<p class="hint">懲罰完成，即將自動下一輪 🎡</p>';
+      html+='<p class="hint">懲罰完成，等主持人按下一步 🎡</p>';
     }
 
   }else if(state.phase==="password"&&state.pw){
@@ -5239,7 +5311,7 @@ function renderPanel(){
         else
           html+='<button class="btn-gold big-btn" id="eitherNextBtn">⏭️ 跳過懲罰，下一題 →</button>';
       }else html+='<p class="hint">'
-        +(e2.total&&e2.round>=e2.total?"🏁 題目全部出完了，即將自動開始新一輪…":"結算中，即將自動繼續…")+"</p>";
+        +(e2.total&&e2.round>=e2.total?"🏁 題目全部出完了，即將自動開始新一輪…":"結算中，等主持人按下一步…")+"</p>";
     }
     }
   }else if(state.phase==="describe"&&state.desc){
@@ -5267,7 +5339,7 @@ function renderPanel(){
               return id!==d2.solvedBy&&id!==d2.describerId;})
           :[d2.describerId]);
         html+='<button class="btn-gold big-btn" id="descNextBtn">⏭️ 跳過懲罰，換下一位描述 →</button>';
-      }else html+='<p class="hint">結算中，即將自動繼續…</p>';
+      }else html+='<p class="hint">結算中，等主持人按下一步…</p>';
     }
     if(d2.guesses.length){
       html+='<div class="battle-list">'+d2.guesses.slice().reverse().map(function(g){
@@ -5316,7 +5388,7 @@ function renderPanel(){
       if(isHost){
         html+=penaltyBtnHtml(state.losers);
         html+='<button class="btn-gold big-btn" id="kingNextBtn">⏭️ 跳過懲罰，再抽一位國王 →</button>';
-      }else html+='<p class="hint">結算中，即將自動繼續…</p>';
+      }else html+='<p class="hint">結算中，等主持人按下一步…</p>';
     }
 
   }else if(state.phase==="seven"&&state.seven){
@@ -5408,7 +5480,7 @@ function renderPanel(){
         else
           html+='<button class="btn-gold big-btn" id="quizNextBtn">⏭️ 跳過懲罰，下一題 →</button>';
       }else html+='<p class="hint">'
-        +(qz.total&&qz.round>=qz.total?"🏁 題目全部出完了，即將自動開始新一輪…":"結算中，即將自動繼續…")+"</p>";
+        +(qz.total&&qz.round>=qz.total?"🏁 題目全部出完了，即將自動開始新一輪…":"結算中，等主持人按下一步…")+"</p>";
     }
     }
   }else if(state.phase==="draw"&&state.draw){
@@ -5423,7 +5495,7 @@ function renderPanel(){
       html+='<div class="qcard"><div class="qwho">🤫 你要畫的詞（不能寫字）</div>'
         +'<div class="qtext" style="text-align:center;font-size:28px;">'+esc(drw)+"</div></div>";
     }
-    html+='<canvas id="drawCanvas" width="300" height="300" role="img" aria-label="畫圖畫布"></canvas>';
+    html+='<canvas id="drawCanvas" class="draw-canvas" width="300" height="300" role="img" aria-label="畫圖畫布"></canvas>';
     if(dr.drawerId===myId&&!dr.revealed){
       html+='<div class="host-tools"><button class="btn-ghost" id="drawClearBtn">🧽 清除重畫</button></div>'
         +'<p class="hint" style="text-align:center;">在上面畫圖，大家會即時看到。</p>';
@@ -5440,7 +5512,7 @@ function renderPanel(){
               return id!==dr.solvedBy&&id!==dr.drawerId;})
           :[dr.drawerId]);
         html+='<button class="btn-gold big-btn" id="drawNextBtn">⏭️ 跳過懲罰，換下一位畫 →</button>';
-      }else html+='<p class="hint">結算中，即將自動繼續…</p>';
+      }else html+='<p class="hint">結算中，等主持人按下一步…</p>';
     }
     if(dr.guesses.length){
       html+='<div class="battle-list">'+dr.guesses.slice().reverse().map(function(g){
@@ -5496,7 +5568,7 @@ function renderPanel(){
         +av.result.target+"</b></p>";
       if(isHost){
         html+='<button class="btn-gold big-btn" id="avgNextBtn">▶️ 立即下一輪淘汰 →</button>';
-      }else html+='<p class="hint">結算中，即將自動繼續…</p>';
+      }else html+='<p class="hint">結算中，等主持人按下一步…</p>';
     }
   }else if(state.phase==="liar"&&state.liar){
     var li=state.liar,liTurn=liarCurrentId(),liP=playerById(liTurn);
@@ -5556,7 +5628,7 @@ function renderPanel(){
       if(isHost){
         html+=penaltyBtnHtml(li.lastResult?[li.lastResult.loserId]:[]);
         html+='<button class="btn-gold big-btn" id="liarNextBtn">⏭️ 跳過懲罰，下一局 →</button>';
-      }else html+='<p class="hint">結算中，即將自動繼續…</p>';
+      }else html+='<p class="hint">結算中，等主持人按下一步…</p>';
     }
 }else if(state.phase==="diceBomb"&&state.diceBomb){
     var db=state.diceBomb,dbTurn=diceBombCurrentId(),dbP=playerById(dbTurn);
@@ -5772,7 +5844,16 @@ function renderPanel(){
     keepInput={id:ae.id,value:ae.value,
       start:ae.selectionStart,end:ae.selectionEnd};
   }
+  if(isHost&&state.nextLabel&&hostPendingNext){
+    html+='<button class="btn-gold big-btn" id="hostGoNextBtn">▶️ 下一步：'+esc(state.nextLabel)+"</button>";
+  }else if(!isHost&&state.nextLabel){
+    html+='<p class="hint" style="text-align:center;">⏳ 等主持人按下一步（'+esc(state.nextLabel)+"）…</p>";
+  }
   el.innerHTML=html;
+  lastPanelPhase=panelKey;
+  Object.keys(savedInputs).forEach(function(id){
+    var inp=$(id);if(inp&&!inp.value)inp.value=savedInputs[id];
+  });
   if(keepScroll)el.scrollTop=keepScroll;
   if(keepInput){
     var ni=$(keepInput.id);
@@ -5948,6 +6029,7 @@ function renderPanel(){
     broadcast();render();
   };
   var nb=$("nextBattleBtn");if(nb)nb.onclick=hostNextBattle;
+  var gn=$("hostGoNextBtn");if(gn)gn.onclick=hostGoNext;
   document.querySelectorAll("[data-choosetype]").forEach(function(b){
     b.onclick=function(){chooseSel.type=b.getAttribute("data-choosetype");renderPanel();};
   });
@@ -5973,10 +6055,15 @@ function renderPanel(){
   });
   document.querySelectorAll("[data-pickq]").forEach(function(b){
     b.onclick=function(){
-      sendAction({type:"pickQuestion",target:state.pickQueue[0],level:pickLevelSel.level,
-        index:parseInt(b.getAttribute("data-pickq"),10)});
+      pickSelQ=parseInt(b.getAttribute("data-pickq"),10);renderPanel();
     };
   });
+  var pcBtn=$("pickConfirmBtn");
+  if(pcBtn)pcBtn.onclick=function(){
+    if(pickSelQ===null)return;
+    var ix=pickSelQ;pickSelQ=null;
+    sendAction({type:"pickQuestion",target:state.pickQueue[0],level:pickLevelSel.level,index:ix});
+  };
   var cq=$("customQBtn");
   if(cq)cq.onclick=function(){
     var txt=$("customQ").value.trim();

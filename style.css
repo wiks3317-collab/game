@@ -601,3 +601,26 @@
     text-align:center;margin:14px 0;background:rgba(0,0,0,.25);}
   .tv-cast .cast-title{font-weight:900;font-size:26px;margin-bottom:10px;}
   .tv-cast .cast-result{font-size:28px;font-weight:800;}
+
+  .tap-pad,.reaction-pad,.mini-pad{user-select:none;-webkit-user-select:none;
+    -webkit-touch-callout:none;touch-action:manipulation;}
+  body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+  input,textarea{user-select:text;-webkit-user-select:text;}
+
+  .start-lights{display:flex;gap:10px;justify-content:center;margin:10px 0;}
+  .start-light{width:34px;height:34px;border-radius:50%;background:#333;
+    border:2px solid rgba(255,255,255,.25);transition:background .12s;}
+  .start-light.red{background:#e03131;box-shadow:0 0 14px rgba(224,49,49,.8);}
+  .start-light.green{background:#2f9e44;box-shadow:0 0 14px rgba(47,158,68,.8);}
+
+  .draw-canvas{position:sticky;top:0;z-index:5;width:min(300px,78vw);height:auto;
+    aspect-ratio:1;margin:0 auto;display:block;background:#fff;border-radius:12px;}
+  body.kb-open .draw-canvas{width:min(210px,58vw);}
+  /* 一螢幕高度：面板內部捲動、內容緊湊 */
+  #controlPanel.as-modal{max-height:calc(var(--vvh,100dvh) - 16px);overflow-y:auto;}
+  .battle-list{max-height:32dvh;overflow-y:auto;}
+  .qbank{max-height:34dvh;}
+  @media (max-height:700px){
+    .big-display{font-size:44px!important;}
+    .tap-pad,.reaction-pad{min-height:150px!important;}
+  }
