@@ -627,3 +627,30 @@
   .qbank button.sel{background:var(--gold,#f5c542);color:#1a1207;
     border:3px solid #fff;outline:3px solid var(--gold,#f5c542);
     box-shadow:0 0 0 2px rgba(0,0,0,.35),0 6px 18px rgba(245,197,66,.45);}
+
+  .choose-grid button[data-seven],.choose-grid button[data-either]{opacity:1;}
+  .heart-stage{display:flex;gap:14px;justify-content:center;align-items:stretch;
+    height:150px;margin:10px 0;}
+  .heart-cardbox{display:flex;align-items:center;}
+  .heart-callbox{width:110px;border:3px solid var(--gold,#f5c542);border-radius:16px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(245,197,66,.12);}
+  .heart-callbox small{font-size:13px;font-weight:800;opacity:.85;}
+  .heart-callbox b{font-size:56px;line-height:1.05;color:var(--gold,#f5c542);}
+  .heart-hint{text-align:center;min-height:44px;margin:4px 0;}
+
+  .battle-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .battle-row{padding:7px 9px;font-size:14px;}
+  .color-deck{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0;}
+  .color-chip{color:#fff;font-weight:900;font-size:13px;padding:5px 10px;border-radius:999px;}
+
+  .reaction-pad.pressed{background:linear-gradient(180deg,#f2b33d,#c47f12);color:#1a1207;}
+
+  /* 鍵盤懸浮：面板不被擠壓，固定滿高，鍵盤蓋在下方 */
+  body.kb-open #controlPanel.as-modal{top:8px;transform:translateX(-50%);
+    max-height:calc(100dvh - 16px);height:calc(100dvh - 16px);}
+  body.kb-open #drawCanvas{width:min(100%,260px,36dvh);}
+  @media (max-height:740px){
+    #drawCanvas{width:min(100%,280px,40dvh);}
+    body.kb-open #drawCanvas{width:min(100%,220px,30dvh);}
+  }
