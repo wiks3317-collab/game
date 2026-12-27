@@ -668,3 +668,5 @@
     height:calc(var(--vvh,100dvh) - 8px);max-height:calc(var(--vvh,100dvh) - 8px);}
   body.kb-open #drawCanvas{width:min(72vw,240px);height:min(72vw,240px);}
   #drawCanvas{height:auto;max-height:44dvh;}
+
+.choose-grid button[data-betteam]{opacity:1;}

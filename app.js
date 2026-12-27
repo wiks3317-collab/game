@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261227c"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261227d"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -1434,6 +1434,7 @@ function publicStateForSpectator(st){
     choices:{},cards:{},
     physicalTask:st.physicalTask?{emoji:st.physicalTask.emoji,text:st.physicalTask.text}:null,
     miniCast:st.miniCast||null,
+    bettorId:st.bettorId||null,betChoice:st.betChoice||null,
     numberSetter:st.numberSetter||null,
     numberSet:st.numberTarget!==null&&st.numberTarget!==undefined,
     numberTarget:st.phase==="battleResult"?st.numberTarget:null,
