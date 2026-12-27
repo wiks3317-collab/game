@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261227e"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261227f"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -4797,7 +4797,8 @@ function cardLabel(c){
 }
 function pickResultHtml(id,reveal){
   var pick=state.picks[id];
-  if(id===state.bettorId)return '<span class="wait">🎲 下注者</span>';
+  if(id===state.bettorId)return '<span class="wait">🎲 下注'
+    +(state.betChoice==="red"?"🔴 紅隊":state.betChoice==="blue"?"🔵 藍隊":"中…")+"</span>";
   if(pick===undefined)return '<span class="wait">還沒出招…</span>';
   if(!reveal)return '<span class="wait">已出招 🔒</span>';
   if(state.mode==="rps"||state.mode==="teamRps")return RPS[pick].hand+" "+RPS[pick].label;
@@ -5145,8 +5146,8 @@ function renderPanel(){
         +esc(bettorP?bettorP.name:"")+" 是本局下注者（人數奇數），先選一隊下注，共享勝負！</p>";
       if(myId===state.bettorId){
         html+='<div class="choose-grid">'
-          +'<button class="btn-red" data-betteam="red">🔴 下注紅隊</button>'
-          +'<button class="btn-green" data-betteam="blue" style="background:linear-gradient(180deg,#4361ee,#243a9e);">🔵 下注藍隊</button></div>';
+          +'<button class="btn-red" data-betteam="red" style="opacity:1;">🔴 下注紅隊</button>'
+          +'<button class="btn-green" data-betteam="blue" style="opacity:1;background:linear-gradient(180deg,#4361ee,#243a9e);">🔵 下注藍隊</button></div>';
       }
     }else if(state.bettorId&&state.betChoice){
       var bettorP2=playerById(state.bettorId);
