@@ -639,7 +639,7 @@
   .heart-callbox b{font-size:56px;line-height:1.05;color:var(--gold,#f5c542);}
   .heart-hint{text-align:center;min-height:44px;margin:4px 0;}
 
-  .battle-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .battle-list{display:flex;flex-direction:column;gap:6px;max-height:38dvh;overflow-y:auto;}
   .battle-row{padding:7px 9px;font-size:14px;}
   .color-deck{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0;}
   .color-chip{color:#fff;font-weight:900;font-size:13px;padding:5px 10px;border-radius:999px;}

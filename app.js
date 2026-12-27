@@ -540,7 +540,7 @@ var demoMode = false;
 var lastSpinNonce = 0, wheelSig = "", toastTimer = null, lastVibeKey = "";
 /* 主持人本機設定（同步進 state 給大家看） */
 var hostPickCount = 3, hostCustomCount = 4, hostMode = "rps";
-var hostQuestionMode = "picker", hostGameType = "td", hostSevenBase = 7, hostLiarDicePer = 5, hostLiarWild = false;
+var hostQuestionMode = "picker", hostGameType = "td", hostSevenBase = 7, hostStopwatchSec = 5, hostLiarDicePer = 5, hostLiarWild = false;
 var hostPenaltyTd = true; /* 輸家玩真心話大冒險開關 */
 var hostBombDice = 0; /* 擲骰子數字炸彈骰子數（0=依參加人數自動取下限） */
 var hostCustomQMode = "bank", hostQCount = 10; /* quiz/either 題目來源與總題數 */
@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261226j"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261227a"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -990,6 +990,20 @@ function restoreSnapshot(){
 window.addEventListener("pagehide",saveSnapshot);
 document.addEventListener("visibilitychange",function(){
   if(document.visibilityState==="hidden")saveSnapshot();
+  if(document.visibilityState==="visible"){
+    if(peer&&!peer.destroyed&&peer.disconnected){
+      try{peer.reconnect();}catch(e){}
+    }
+    if(role==="host"&&state){broadcast();render();}
+    if(role==="guest"&&(!hostConn||!hostConn.open)&&state&&state.roomCode
+       &&!intentionalLeave){
+      reconnectTries=0;
+      var ri=document.getElementById("roomInput");
+      if(ri)ri.value=state.roomCode;
+      role=null;
+      document.getElementById("joinBtn").click();
+    }
+  }
 });
 $("createBtn").onclick=function(){
   if(!readProfile())return;
@@ -1096,7 +1110,7 @@ $("joinBtn").onclick=function(){
     });
     hostConn.on("close",function(){
       if(role!=="guest"||intentionalLeave)return;
-      if(reconnectTries<5){
+      if(reconnectTries<10){
         reconnectTries++;
         $("statusLine").innerHTML="<b>連線中斷，自動重連中…（第 "+reconnectTries+" 次）</b>";
         setTimeout(function(){
@@ -2301,7 +2315,7 @@ function judgeBattle(){
     if(mn===mx){tieBattle(mode==="dice"?"大家點數一樣，平手重擲 🎲":"大家牌面一樣大，平手重抽 🃏");return;}
     finishBattle(ids.filter(function(id){return val(id)===mn;}));
   }else if(mode==="stopwatch"){
-    var target=5000;
+    var target=(state.stopwatchSec||5)*1000;
     var worst=Math.max.apply(null,ids.map(function(id){
       return Math.abs((state.picks[id]||0)-target);}));
     var losers=ids.filter(function(id){
@@ -2309,7 +2323,7 @@ function judgeBattle(){
     ids.forEach(function(id){
       if(losers.indexOf(id)<0){var p=playerById(id);if(p)p.points=(p.points||0)+1;}
     });
-    finishBattle(losers,"⏱️ 停錶挑戰：離 5.00 秒最遠的人輸！");
+    finishBattle(losers,"⏱️ 停錶挑戰：離 "+(state.stopwatchSec||5).toFixed(2)+" 秒最遠的人輸！");
   }else if(mode==="tap"){
     var counts=ids.map(function(id){return state.picks[id]||0;});
     var mn2=Math.min.apply(null,counts),mx2=Math.max.apply(null,counts);
@@ -2603,8 +2617,8 @@ function handleAction(pid,msg){
     if(state.losers.every(function(id){return state.choices[id];}))dealAfterChoices();
     else state.message="等其他輸家選真心話／大冒險…";
   }else if(msg.type==="pickQuestion"&&state.phase==="pickQuestion"){
-    var target=state.pickQueue[0];
-    if(!target||msg.target!==target)return;
+    var target=msg.target;
+    if(!target||state.pickQueue.indexOf(target)<0)return;
     var isPicker=eligiblePickers(target).indexOf(pid)>=0;
     if(!isPicker&&!p.isHost)return;
     var ch=state.choices[target];if(!ch)return;
@@ -2621,7 +2635,7 @@ function handleAction(pid,msg){
       card=makeCard(ch.type,bank[idx][1],bank[idx][0],p.name,false);
     }
     state.cards[target]=card;
-    state.pickQueue.shift();
+    state.pickQueue.splice(state.pickQueue.indexOf(target),1);
     if(state.pickQueue.length){
       state.message="上一輪輸家出題時間 😈 正在幫 "+playerById(state.pickQueue[0]).name+" 挑題目…";
     }else{
@@ -3899,7 +3913,8 @@ function partyFinish(title,lines,loserIds){
 /* 參加者挑選：預設全部直接開始；人數較少時指定者必參加、其餘轉盤隨機挑 */
 function hostStartParty(){
   cancelAutoNext();
-  var act=activePlayers();
+  /* 離線玩家也算參加：回來就能接著玩，不用重開 */
+  var act=state.players.slice();
   syncSettings();
   var need=GAME_MIN[hostGameType]||2;
   if(act.length<need){
@@ -3965,8 +3980,16 @@ function startGameWith(participants){
   state.teams={};
   if(isBattleGame(hostGameType)){
     state.mode=hostGameType;
+    state.stopwatchSec=hostStopwatchSec;
     state.picks={};state.tie=false;state.battleRound=1;state.physicalTask=null;
-    if(isTeamMode(state.mode))assignTeams(state.selectedIds);
+    if(isTeamMode(state.mode)){
+      assignTeams(state.selectedIds);
+      if(state.bettorId){
+        var bp0=playerById(state.bettorId);
+        if(bp0&&(bp0.isDemo||!bp0.online))
+          state.betChoice=Math.random()<0.5?"red":"blue";
+      }
+    }
     var _evs=themeEvents();
     state.event=Math.random()<0.3?_evs[Math.floor(Math.random()*_evs.length)]:null;
     initBattle();
@@ -4437,6 +4460,10 @@ function hostCheers(){
 }
 /* 示範玩家自動行動 */
 function demoAuto(){
+  if(state&&state.phase==="battle"&&state.bettorId&&!state.betChoice){
+    var bp=playerById(state.bettorId);
+    if(bp&&bp.isDemo)handleAction(state.bettorId,{type:"betTeam",value:Math.random()<0.5?"red":"blue"});
+  }
   if(role!=="host"||!state)return;
   var demos=state.players.filter(function(p){return p.isDemo;});
   demos.forEach(function(p,i){
@@ -4734,7 +4761,7 @@ function pickResultHtml(id,reveal){
   if(state.mode==="reaction"||state.mode==="teamReaction")return pick>=9999?"💥 搶跑":"⚡ "+pick+" ms";
   if(state.mode==="team"||state.mode==="tap")return "👆 "+pick+" 下";
   if(state.mode==="stopwatch")return "⏱️ "+(pick/1000).toFixed(2)+" 秒（差 "
-    +(Math.abs(pick-5000)/1000).toFixed(2)+"）";
+    +(Math.abs(pick-(state.stopwatchSec||5)*1000)/1000).toFixed(2)+"）";
   return "";
 }
 function submitStatusHtml(obj){
@@ -4757,6 +4784,13 @@ function battleRows(reveal){
     if(reveal){
       var la=state.losers.indexOf(a)>=0?1:0,lb=state.losers.indexOf(b)>=0?1:0;
       if(la!==lb)return la-lb;
+      var pa=state.picks[a],pb=state.picks[b];
+      if(typeof pa==="number"&&typeof pb==="number"){
+        if(state.mode==="reaction"||state.mode==="teamReaction")return pa-pb;
+        if(state.mode==="stopwatch")
+          return Math.abs(pa-(state.stopwatchSec||5)*1000)-Math.abs(pb-(state.stopwatchSec||5)*1000);
+        return pb-pa;
+      }
     }
     return 0;
   });
@@ -4878,6 +4912,12 @@ function renderPanel(){
                 +g.emoji+" "+g.label+"<small>"+g.desc+"</small></button>";
             }).join("")+"</div>";
       });
+      if(hostGameType==="stopwatch"){
+        html+='<label class="lab">目標秒數</label><div class="seg seg-5">'
+          +[3,5,7,10,15].map(function(n){
+              return '<button data-stopwatchsec="'+n+'" class="'+(hostStopwatchSec===n?"sel":"")+'">'+n+" 秒</button>";
+            }).join("")+"</div>";
+      }
       if(hostGameType==="seven"){
         html+='<label class="lab" style="margin-top:14px;">自訂倍率（逢幾過？）</label><div class="seg seg-4">'
           +[2,3,4,5,6,7,8,9].map(function(n){
@@ -5188,11 +5228,11 @@ function renderPanel(){
         var swKey=state.round+"-"+state.selectedIds.join(",");
         if(stopwatchLocal.round!==swKey)stopwatchLocal={round:swKey,startedAt:0,done:0};
         html+='<div class="big-display">⏱️</div>'
-          +'<p class="hint" style="text-align:center;">目標 <b style="color:var(--gold)">5.00 秒</b>，按開始後計時器消失，憑感覺按停！</p>'
+          +'<p class="hint" style="text-align:center;">目標 <b style="color:var(--gold)">"+(state.stopwatchSec||5).toFixed(2)+" 秒</b>，按開始後計時器消失，憑感覺按停！</p>'
           +(stopwatchLocal.done
             ?'<button class="reaction-pad pressed" id="stopwatchPad">⏱️ '+(stopwatchLocal.done/1000).toFixed(2)+' 秒<br><small style="font-size:15px;">已記錄，等其他人…</small></button>'
             :stopwatchLocal.startedAt
-            ?'<button class="reaction-pad go" id="stopwatchPad">⏱️ 計時中…<br><small style="font-size:15px;">憑感覺停在 5.00 秒</small></button>'
+            ?'<button class="reaction-pad go" id="stopwatchPad">⏱️ 計時中…<br><small style="font-size:15px;">憑感覺停在目標秒數</small></button>'
             :'<button class="reaction-pad waiting" id="stopwatchPad">▶️ 開始</button>');
       }else if(iAmIn){
         html+='<div class="big-display">⏱️</div>'
@@ -5289,7 +5329,9 @@ function renderPanel(){
           }).join("")+"</div>";
     }
   }else if(state.phase==="pickQuestion"){
-    var targetId=state.pickQueue[0],target=playerById(targetId);
+    var myTarget=state.pickQueue.filter(function(id){
+      return eligiblePickers(id).indexOf(myId)>=0;})[0];
+    var targetId=myTarget||state.pickQueue[0],target=playerById(targetId);
     var tch=state.choices[targetId];
     var pickers=eligiblePickers(targetId);
     var iAmPicker=pickers.indexOf(myId)>=0;
@@ -5961,8 +6003,8 @@ function renderPanel(){
     html+="<h2>❤️ 心臟病</h2>";
     html+='<div class="heart-stage">'
       +'<div class="heart-cardbox">'+(ht.top?handCardHtml(ht.top):'<div class="hand-card card-empty">🂠</div>')+"</div>"
-      +'<div class="heart-callbox"><small>'+(ht.stage==="slap"?"喊的數字":"下一張喊")+'</small><b>'
-      +(ht.stage==="slap"?ht.lastCall:ht.call)+"</b></div></div>"
+      +'<div class="heart-callbox"><small>目前數到</small><b>'
+      +(ht.lastCall||ht.call)+"</b></div></div>"
       +'<p class="hint heart-hint">'
       +(ht.stage==="slap"
         ?"喊 "+ht.lastCall+" 翻到 "+(ht.top?pokerCardLabel(ht.top):"")+"，相同！快拍牌，最慢的人收中央 "+ht.pileCount+" 張"
@@ -6080,6 +6122,9 @@ function renderPanel(){
   document.querySelectorAll("[data-liardice]").forEach(function(b){
     b.onclick=function(){hostLiarDicePer=parseInt(b.getAttribute("data-liardice"),10);renderPanel();};
   });
+  document.querySelectorAll("[data-stopwatchsec]").forEach(function(b){
+    b.onclick=function(){hostStopwatchSec=parseInt(b.getAttribute("data-stopwatchsec"),10);renderPanel();};
+  });
   document.querySelectorAll("[data-sevenbase]").forEach(function(b){
     b.onclick=function(){hostSevenBase=parseInt(b.getAttribute("data-sevenbase"),10);renderPanel();};
   });
@@ -6174,7 +6219,7 @@ function renderPanel(){
       if(!stopwatchLocal.startedAt){
         stopwatchLocal.startedAt=Date.now();
         swPad.classList.remove("waiting");swPad.classList.add("go");
-        swPad.innerHTML="⏱️ 計時中…<br><small style='font-size:15px;'>憑感覺停在 5.00 秒</small>";
+        swPad.innerHTML="⏱️ 計時中…<br><small style='font-size:15px;'>憑感覺停在目標秒數</small>";
       }else{
         var ms=Date.now()-stopwatchLocal.startedAt;
         stopwatchLocal.done=ms;
