@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261227d"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261227e"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -2399,7 +2399,7 @@ function fillOfflinePick(id){
   else if(state.mode==="teamRps")state.picks[id]=["rock","scissors","paper"][Math.floor(Math.random()*3)];
 }
 function checkBattleDone(){
-  if(state.mode==="teamRps"){teamRpsMaybeNext();return;}
+  if(state.mode==="teamRps"){while(teamRpsMaybeNext()&&state.phase==="battle"){}return;}
   var waiting=state.selectedIds.filter(function(id){
     var p=playerById(id);
     return p&&p.online&&id!==state.bettorId&&!(state.mode==="number"&&id===state.numberSetter)&&state.picks[id]===undefined;
@@ -2601,7 +2601,12 @@ function handleAction(pid,msg){
   if(msg.type==="pick"&&state.phase==="battle"&&state.selectedIds.indexOf(pid)>=0){
     if(state.bettorId&&!state.betChoice)return;
     if(pid===state.bettorId)return;
-    if((state.mode==="rps"||state.mode==="teamRps")&&RPS[msg.value]&&state.picks[pid]===undefined)state.picks[pid]=msg.value;
+    if(state.mode==="teamRps"&&RPS[msg.value]&&state.picks[pid]===undefined){
+      var curPair=state.teamRps&&state.teamRps.pairs[state.teamRps.round];
+      if(!curPair||curPair.indexOf(pid)<0)return;
+      state.picks[pid]=msg.value;
+    }
+    else if(state.mode==="rps"&&RPS[msg.value]&&state.picks[pid]===undefined)state.picks[pid]=msg.value;
     else if(state.mode==="color"&&state.picks[pid]===undefined){
       state.picks[pid]=hostColorDeck.length?hostColorDeck.pop()
         :COLOR_CARDS[Math.floor(Math.random()*COLOR_CARDS.length)].key;
@@ -4792,6 +4797,7 @@ function cardLabel(c){
 }
 function pickResultHtml(id,reveal){
   var pick=state.picks[id];
+  if(id===state.bettorId)return '<span class="wait">🎲 下注者</span>';
   if(pick===undefined)return '<span class="wait">還沒出招…</span>';
   if(!reveal)return '<span class="wait">已出招 🔒</span>';
   if(state.mode==="rps"||state.mode==="teamRps")return RPS[pick].hand+" "+RPS[pick].label;
