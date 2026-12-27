@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261227b"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261227c"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -5275,7 +5275,7 @@ function renderPanel(){
         if(myId===state.numberSetter){
           html+='<div class="big-display">🔢</div>'
             +'<p class="hint" style="text-align:center;">你是出題者，決定一個 1~100 的秘密數字（其他人看不到）</p>'
-            +'<input type="number" id="numberTargetInput" min="1" max="100" placeholder="1~100">'
+            +keypadHtml("num-set-"+state.round,"輸入 1 ~ 100 的秘密數字")
             +'<button class="btn-gold big-btn" id="numberTargetBtn">設定秘密數字</button>';
         }else{
           html+='<div class="big-display">🔢</div><p class="hint" style="text-align:center;">等 '
@@ -5284,7 +5284,7 @@ function renderPanel(){
       }else if(iAmIn&&myPick===undefined){
         html+='<div class="big-display">🔢</div>'
           +'<p class="hint" style="text-align:center;">猜 1~100，差距最遠的人輸！</p>'
-          +'<input type="number" id="numberGuessInput" min="1" max="100" placeholder="你的猜測">'
+          +keypadHtml("num-guess-"+state.round,"輸入 1 ~ 100")
           +'<button class="btn-gold big-btn" id="numberGuessBtn">送出猜測</button>';
       }
     }else if(state.mode==="stopwatch"){
@@ -6277,13 +6277,13 @@ function renderPanel(){
   var draw=document.querySelector(".draw-btn");if(draw)draw.onclick=function(){sendAction({type:"pick"});};
   var ntb=$("numberTargetBtn");
   if(ntb)ntb.onclick=function(){
-    var v=parseInt($("numberTargetInput").value,10);
+    var v=parseInt(keypadVal,10);
     if(v>=1&&v<=100)sendAction({type:"setNumberTarget",value:v});
     else toast("請輸入 1~100 🙏");
   };
   var ngb=$("numberGuessBtn");
   if(ngb)ngb.onclick=function(){
-    var v=parseInt($("numberGuessInput").value,10);
+    var v=parseInt(keypadVal,10);
     if(v>=1&&v<=100)sendAction({type:"pick",value:v});
     else toast("請輸入 1~100 🙏");
   };
