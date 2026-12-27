@@ -579,7 +579,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261227a"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261227b"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -1434,6 +1434,10 @@ function publicStateForSpectator(st){
     choices:{},cards:{},
     physicalTask:st.physicalTask?{emoji:st.physicalTask.emoji,text:st.physicalTask.text}:null,
     miniCast:st.miniCast||null,
+    numberSetter:st.numberSetter||null,
+    numberSet:st.numberTarget!==null&&st.numberTarget!==undefined,
+    numberTarget:st.phase==="battleResult"?st.numberTarget:null,
+    stopwatchSec:st.stopwatchSec||5,
     event:st.event?{text:st.event.text}:null,
     partyResult:st.partyResult?pickFields(st.partyResult,["title","lines","loserIds"]):null,
     pickSpin:null,pw:null,uc:null,either:null,desc:null,king:null,seven:null,
@@ -2324,6 +2328,18 @@ function judgeBattle(){
       if(losers.indexOf(id)<0){var p=playerById(id);if(p)p.points=(p.points||0)+1;}
     });
     finishBattle(losers,"⏱️ 停錶挑戰：離 "+(state.stopwatchSec||5).toFixed(2)+" 秒最遠的人輸！");
+  }else if(mode==="number"){
+    ids=ids.filter(function(id){return id!==state.numberSetter;});
+    var nt=state.numberTarget||50;
+    var worstN=Math.max.apply(null,ids.map(function(id){
+      return Math.abs((state.picks[id]||0)-nt);}));
+    var losersN=ids.filter(function(id){
+      return Math.abs((state.picks[id]||0)-nt)===worstN;});
+    state.prevNumberLoser=losersN[0];
+    ids.forEach(function(id){
+      if(losersN.indexOf(id)<0){var pp=playerById(id);if(pp)pp.points=(pp.points||0)+1;}
+    });
+    finishBattle(losersN,"🔢 秘密數字是 "+nt+"，差距最遠的人輸！下局由輸家決定數字。");
   }else if(mode==="tap"){
     var counts=ids.map(function(id){return state.picks[id]||0;});
     var mn2=Math.min.apply(null,counts),mx2=Math.max.apply(null,counts);
@@ -2385,7 +2401,7 @@ function checkBattleDone(){
   if(state.mode==="teamRps"){teamRpsMaybeNext();return;}
   var waiting=state.selectedIds.filter(function(id){
     var p=playerById(id);
-    return p&&p.online&&id!==state.bettorId&&state.picks[id]===undefined;
+    return p&&p.online&&id!==state.bettorId&&!(state.mode==="number"&&id===state.numberSetter)&&state.picks[id]===undefined;
   });
   if(waiting.length){
     state.message="等大家出招…（"+Object.keys(state.picks).length+"/"+state.selectedIds.length+"）";
@@ -2393,7 +2409,7 @@ function checkBattleDone(){
   }
   var offlineMissing=state.selectedIds.filter(function(id){
     var p=playerById(id);
-    return (!p||!p.online)&&id!==state.bettorId&&state.picks[id]===undefined;
+    return (!p||!p.online)&&id!==state.bettorId&&!(state.mode==="number"&&id===state.numberSetter)&&state.picks[id]===undefined;
   });
   if(state.mode==="rps"&&offlineMissing.length){
     finishBattle(offlineMissing,"離線沒出拳的人直接輸："
@@ -2568,6 +2584,12 @@ function handleAction(pid,msg){
   if(msg.type==="kingCommand"&&state.phase==="king"){
     handleKingCommand(pid,msg);broadcast();render();demoAuto();return;
   }
+  if(msg.type==="setNumberTarget"&&state.phase==="battle"&&state.mode==="number"
+     &&pid===state.numberSetter&&state.numberTarget===null){
+    var nv=parseInt(msg.value,10);
+    if(nv>=1&&nv<=100){state.numberTarget=nv;state.message="秘密數字設定好了，大家開始猜！🔢";}
+    broadcast();render();demoAuto();return;
+  }
   if(msg.type==="betTeam"&&state.phase==="battle"&&pid===state.bettorId
      &&(msg.value==="red"||msg.value==="blue")&&!state.betChoice){
     state.betChoice=msg.value;
@@ -2588,6 +2610,11 @@ function handleAction(pid,msg){
       state.picks[pid]=1+Math.floor(Math.random()*6);
     }else if(state.mode==="poker"&&state.picks[pid]===undefined){
       state.picks[pid]=drawFromDeck();
+    }else if(state.mode==="number"&&state.picks[pid]===undefined){
+      if(state.numberTarget===null)return;
+      var nv2=parseInt(msg.value,10);
+      if(isNaN(nv2)||nv2<1||nv2>100)return;
+      state.picks[pid]=nv2;
     }else if(state.mode==="stopwatch"&&state.picks[pid]===undefined){
       var sms=parseInt(msg.value,10);
       state.picks[pid]=isNaN(sms)?99999:Math.max(0,Math.min(30000,sms));
@@ -3981,6 +4008,10 @@ function startGameWith(participants){
   if(isBattleGame(hostGameType)){
     state.mode=hostGameType;
     state.stopwatchSec=hostStopwatchSec;
+    if(state.mode==="number"){
+      state.numberTarget=null;
+      state.numberSetter=state.prevNumberLoser||state.players.find(function(x){return x.isHost;}).id;
+    }
     state.picks={};state.tie=false;state.battleRound=1;state.physicalTask=null;
     if(isTeamMode(state.mode)){
       assignTeams(state.selectedIds);
@@ -4460,6 +4491,20 @@ function hostCheers(){
 }
 /* 示範玩家自動行動 */
 function demoAuto(){
+  if(state&&state.phase==="battle"&&state.mode==="number"){
+    if(state.numberTarget===null){
+      var sp=playerById(state.numberSetter);
+      if(sp&&sp.isDemo)handleAction(state.numberSetter,
+        {type:"setNumberTarget",value:1+Math.floor(Math.random()*100)});
+    }
+    if(state.numberTarget!==null){
+      state.selectedIds.forEach(function(id){
+        var pp=playerById(id);
+        if(pp&&pp.isDemo&&state.picks[id]===undefined)
+          handleAction(id,{type:"pick",value:1+Math.floor(Math.random()*100)});
+      });
+    }
+  }
   if(state&&state.phase==="battle"&&state.bettorId&&!state.betChoice){
     var bp=playerById(state.bettorId);
     if(bp&&bp.isDemo)handleAction(state.bettorId,{type:"betTeam",value:Math.random()<0.5?"red":"blue"});
@@ -4760,6 +4805,7 @@ function pickResultHtml(id,reveal){
   }
   if(state.mode==="reaction"||state.mode==="teamReaction")return pick>=9999?"💥 搶跑":"⚡ "+pick+" ms";
   if(state.mode==="team"||state.mode==="tap")return "👆 "+pick+" 下";
+  if(state.mode==="number")return "🔢 "+pick+"（差 "+Math.abs(pick-(state.numberTarget||0))+"）";
   if(state.mode==="stopwatch")return "⏱️ "+(pick/1000).toFixed(2)+" 秒（差 "
     +(Math.abs(pick-(state.stopwatchSec||5)*1000)/1000).toFixed(2)+"）";
   return "";
@@ -5222,6 +5268,24 @@ function renderPanel(){
           +'<div class="host-tools"><button class="btn-ghost" id="newTaskBtn">🔀 換一個實體任務</button></div>';
       }else{
         html+='<p class="hint">'+(iAmIn?"放下手機，現場對決！主持人會判定輸家 🏃":"你這輪沒被選中，幫忙當裁判看戲 🍿")+"</p>";
+      }
+    }else if(state.mode==="number"){
+      var setterP=playerById(state.numberSetter);
+      if(state.numberTarget===null&&!state.numberSet){
+        if(myId===state.numberSetter){
+          html+='<div class="big-display">🔢</div>'
+            +'<p class="hint" style="text-align:center;">你是出題者，決定一個 1~100 的秘密數字（其他人看不到）</p>'
+            +'<input type="number" id="numberTargetInput" min="1" max="100" placeholder="1~100">'
+            +'<button class="btn-gold big-btn" id="numberTargetBtn">設定秘密數字</button>';
+        }else{
+          html+='<div class="big-display">🔢</div><p class="hint" style="text-align:center;">等 '
+            +esc(setterP?setterP.name:"出題者")+' 決定秘密數字…</p>';
+        }
+      }else if(iAmIn&&myPick===undefined){
+        html+='<div class="big-display">🔢</div>'
+          +'<p class="hint" style="text-align:center;">猜 1~100，差距最遠的人輸！</p>'
+          +'<input type="number" id="numberGuessInput" min="1" max="100" placeholder="你的猜測">'
+          +'<button class="btn-gold big-btn" id="numberGuessBtn">送出猜測</button>';
       }
     }else if(state.mode==="stopwatch"){
       if(iAmIn&&myPick===undefined){
@@ -6211,6 +6275,18 @@ function renderPanel(){
     b.onclick=function(){sendAction({type:"pick",value:b.getAttribute("data-rps")});};
   });
   var draw=document.querySelector(".draw-btn");if(draw)draw.onclick=function(){sendAction({type:"pick"});};
+  var ntb=$("numberTargetBtn");
+  if(ntb)ntb.onclick=function(){
+    var v=parseInt($("numberTargetInput").value,10);
+    if(v>=1&&v<=100)sendAction({type:"setNumberTarget",value:v});
+    else toast("請輸入 1~100 🙏");
+  };
+  var ngb=$("numberGuessBtn");
+  if(ngb)ngb.onclick=function(){
+    var v=parseInt($("numberGuessInput").value,10);
+    if(v>=1&&v<=100)sendAction({type:"pick",value:v});
+    else toast("請輸入 1~100 🙏");
+  };
   var swPad=$("stopwatchPad");
   if(swPad){
     swPad.onpointerdown=function(e){
