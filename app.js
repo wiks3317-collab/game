@@ -580,7 +580,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261229a"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261229b"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -4512,6 +4512,40 @@ function hostCheers(){
 }
 /* 示範玩家自動行動 */
 function demoAuto(){
+  /* 離線玩家派對遊戲隨機處理（不跳過） */
+  if(state&&state.players){
+    var off=function(id){var pp=playerById(id);return pp&&!pp.online&&!pp.isDemo;};
+    if(state.phase==="choose"){
+      (state.losers||[]).forEach(function(id){
+        if(off(id)&&!state.choices[id])
+          handleAction(id,{type:"choose",value:Math.random()<0.5?"truth":"dare"});
+      });
+    }
+    if(state.phase==="pickQuestion"){
+      (state.pickQueue||[]).slice().forEach(function(target){
+        var pickers=eligiblePickers(target).filter(off);
+        if(pickers.length){
+          var ch=state.choices[target];
+          if(ch){var bank=bankOf(ch.type);
+            var idxs=bank.map(function(q,i){return i;}).filter(function(i){
+              return bank[i][1]<=2&&usedOf(ch.type).indexOf(i)<0;});
+            if(idxs.length)handleAction(pickers[0],
+              {type:"pickQuestion",target:target,level:2,
+               index:idxs[Math.floor(Math.random()*idxs.length)]});
+          }
+        }
+      });
+    }
+    if(state.phase==="card"){
+      Object.keys(state.cards||{}).forEach(function(id){
+        if(off(id)&&state.cards[id]&&!state.cards[id].resolved)
+          handleAction(id,{type:"resolve",target:id});
+      });
+    }
+    if(state.phase==="heart"&&state.heart&&state.heart.turnId&&off(state.heart.turnId)){
+      handleAction(state.heart.turnId,{type:"heartFlip"});
+    }
+  }
   /* 離線玩家 AI 代打（決勝/團隊）：隨機出招，玩家重連後自動接手 */
   if(state&&state.phase==="battle"&&state.selectedIds){
     if(state.mode==="number"&&state.numberTarget===null){
