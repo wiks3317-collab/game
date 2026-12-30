@@ -580,7 +580,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261230b"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261230c"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -7159,7 +7159,7 @@ document.addEventListener("keydown",function(e){
 /* PWA 浮動重新整理：只在首頁顯示，進房間自動隱藏 */
 if(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches){
   var reloadBtn=document.createElement("button");
-  reloadBtn.type="button";reloadBtn.className="pwa-reload-btn";reloadBtn.textContent="↻";
+  reloadBtn.type="button";reloadBtn.className="pwa-reload-btn";reloadBtn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
   reloadBtn.setAttribute("aria-label","重新整理");reloadBtn.title="重新整理";
   reloadBtn.addEventListener("click",function(){location.reload();});
   document.body.appendChild(reloadBtn);
