@@ -580,7 +580,7 @@ var hostPokerCards = {}, myPokerView = {}; /* 撲克炸彈：牌面 host-local�
 var hostOldMaidHands = {}, myOldMaidHand = []; /* 抽鬼牌：手牌 host-local，每人只收到自己的手牌 */
 var hostHeartDecks = {}, hostHeartPile = [], hostHeartDemoSlap = {}; /* 心臟病：牌堆朝下 host-local，中央牌堆只有頂牌公開 */
 var STATE_V = 3, clockOffset = 0, intentionalLeave = false, reconnectTries = 0;
-var ASSET_V = "20261230a"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
+var ASSET_V = "20261230b"; /* 資源版號：須與 index.html 的 ?v= 與 sw.js SHELL 同步（測試斷言） */
 var hostUsed = {quiz:[],either:[],uc:[],desc:[],draw:[]}; /* 題目/詞語不重複追蹤（主持人本機） */
 var avatarSent = {}, avatarCache = {}; /* broadcast 頭像瘦身 */
 function pickUnused(list,key){
@@ -2160,7 +2160,7 @@ $("copyCodeBtn").onclick=function(){
 };
 function leaveToEntry(){
   peer=null;hostConn=null;conns={};connPlayer={};connSpectator={};hostReclaimTokens={};
-  state=null;role=null;demoMode=false;tvConnected=false;tvStatusMsg="";
+  state=null;role=null;demoMode=false;tvConnected=false;tvStatusMsg="";document.body.classList.add("at-home");
   wheelSig="";lastSpinNonce=0;sfxPrev=null;SFX.cancelCountdown();
   document.body.classList.remove("in-room");
   document.body.classList.remove("tv-mode");
@@ -4794,6 +4794,7 @@ function buildWheel(){
   }
 }
 function render(){
+  document.body.classList.toggle("at-home",!state&&role!=="spectator");
   if(!state)return;
   sfxOnRender();
   if(role==="spectator"){miniFabSync(false);renderTv();return;}
@@ -7154,3 +7155,13 @@ document.addEventListener("keydown",function(e){
     if(e.key==="Escape"&&!menu.hidden){closeMenu();toggle.focus();}
   });
 })();
+
+/* PWA 浮動重新整理：只在首頁顯示，進房間自動隱藏 */
+if(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches){
+  var reloadBtn=document.createElement("button");
+  reloadBtn.type="button";reloadBtn.className="pwa-reload-btn";reloadBtn.textContent="↻";
+  reloadBtn.setAttribute("aria-label","重新整理");reloadBtn.title="重新整理";
+  reloadBtn.addEventListener("click",function(){location.reload();});
+  document.body.appendChild(reloadBtn);
+  document.body.classList.toggle("at-home",!state&&role!=="spectator");
+}
