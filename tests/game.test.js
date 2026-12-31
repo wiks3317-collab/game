@@ -479,7 +479,7 @@ async function waitFor(cond, timeout = 15000) {
   const vOf = txt => [...txt.matchAll(/\?v=([0-9a-z]+)/g)].map(m => m[1]);
   const assetV = (appJs.match(/ASSET_V = "([0-9a-z]+)"/) || [])[1];
   ok('asset versions in sync (index/sw/app)',
-     !!assetV && vOf(idxHtml).length === 3 && vOf(swJs).length === 3
+     !!assetV && vOf(idxHtml).length >= 3 && vOf(swJs).length >= 3
      && vOf(idxHtml).every(v => v === assetV)
      && vOf(swJs).every(v => v === assetV)
      && /party-game-v\d+/.test(swJs));
