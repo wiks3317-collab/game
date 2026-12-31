@@ -1,8 +1,8 @@
 /* 派對遊戲大集合 Service Worker
    策略：network-first（永遠優先拿最新版，避免與主持人版本不一致），
    離線時退回快取的殼，至少打得開頁面。 */
-var CACHE = "party-game-v55";
-var SHELL = ["./", "./index.html", "./style.css?v=20261230c", "./data.js?v=20261230c", "./app.js?v=20261230c", "./icon.svg", "./manifest.webmanifest", "./og.svg"];
+var CACHE = "party-game-v56";
+var SHELL = ["./", "./index.html", "./style.css?v=20261231a", "./data.js?v=20261231a", "./app.js?v=20261231a", "./icon.svg", "./manifest.webmanifest", "./og.svg"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(
