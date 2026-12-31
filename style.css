@@ -671,7 +671,7 @@
 
 .choose-grid button[data-betteam]{opacity:1;}
 
-.pwa-reload-btn{display:none;position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;width:48px;height:48px;border-radius:50%;border:1px solid var(--line,#ddd);background:var(--panel,#fff);color:var(--accent,#333);font-size:24px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer}
+.pwa-reload-btn{display:none;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;width:48px;height:48px;border-radius:50%;border:1px solid var(--line,#ddd);background:var(--panel,#fff);color:var(--accent,#333);font-size:24px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer}
 body.at-home .pwa-reload-btn{display:block}
 
 .pwa-reload-btn{display:grid;place-items:center;padding:0}
@@ -681,3 +681,6 @@ body:not(.at-home) .pwa-reload-btn{display:none}
 
 /* 重新整理按鈕：六站統一方形圓角，不隨風格改變 */
 :root[data-style] .pwa-reload-btn,.pwa-reload-btn{width:48px!important;height:48px!important;border-radius:14px!important;bottom:calc(16px + env(safe-area-inset-bottom))!important}
+
+/* 首頁重新整理按鈕在右下角，小遊戲按鈕往上移一格避免重疊 */
+body.at-home #miniFab{bottom:calc(76px + env(safe-area-inset-bottom))}
