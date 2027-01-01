@@ -697,9 +697,16 @@ body.at-home #miniFab{bottom:calc(76px + env(safe-area-inset-bottom))}
 :root[data-style=minimal]{--radius-btn:8px;--radius-input:8px;--radius-card:12px;--radius-chip:6px}
 :root[data-style=retro]{--radius-btn:12px;--radius-input:12px;--radius-card:18px;--radius-chip:999px}
 body,button,input,select,textarea{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
-html[data-style] button:not(.pcard):not(.mtile):not(.dark-cell):not(#miniFab):not(.pwa-reload-btn):not(.theme-fab):not(.theme-swatch):not(.style-swatch):not(.theme-item):not(.sw){border-radius:var(--radius-btn);border-width:1px;min-height:44px}
+html[data-style] button:not(.pcard):not(.mtile):not(.dark-cell):not(#miniFab):not(.pwa-reload-btn):not(.theme-fab):not(.theme-swatch):not(.style-swatch):not(.theme-item):not(.sw):not(.kick){border-radius:var(--radius-btn);border-width:1px;min-height:44px}
 html[data-style] input:not([type=hidden]):not([type=checkbox]):not([type=radio]),html[data-style] select,html[data-style] textarea{border-radius:var(--radius-input);border-width:1px;min-height:44px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* 小按鈕不被統一層 44px 撐高（2027-01-01）：.kick 已排除、維持設計 32×32；
+   seg 選項與小遊戲頂列為次要按鈕 38px（主要按鈕維持 44px 以上）。
+   統一層 :not 疊加特異度過高，後代選擇器需 !important 才蓋得過。 */
+html[data-style] .seg button{min-height:38px!important;padding:7px 6px}
+html[data-style] .seg-5 button{padding:7px 2px}
+html[data-style] .mini-overlay-bar button{min-height:38px!important;padding:6px 12px}
 
 /* ===== 頂部安全區覆蓋（2027-01-01）：主頁無 sticky 頂欄，捲動內容原本會
    穿進狀態列區。加一條 fixed 頂條（高＝safe-top、背景比照 body 頂部光暈、
