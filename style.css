@@ -33,6 +33,8 @@
        tag=標籤/chip icon=方形圖示按鈕 toast=提示泡泡 */
     --radius-btn:8px; --radius-tile:8px; --radius-tile-lg:12px;
     --radius-input:8px; --radius-tag:6px; --radius-icon:8px; --radius-toast:12px;
+    /* PWA 頂部安全區（viewport-fit=cover 時避開狀態列/動態島；桌面為 0） */
+    --safe-top:env(safe-area-inset-top,0px);
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   button,input,select,textarea{font-family:var(--font-body);}
@@ -52,7 +54,8 @@
     padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
   }
   #snow{position:fixed;inset:0;pointer-events:none;z-index:1;}
-  .wrap{position:relative;z-index:2;max-width:1080px;margin:0 auto;padding:0 14px 48px;width:100%;}
+  /* 頂部留安全區：燈串/header/房間列都從狀態列下方開始，body 背景延伸到頂 */
+  .wrap{position:relative;z-index:2;max-width:1080px;margin:0 auto;padding:var(--safe-top) 14px 48px;width:100%;}
   .lights{display:flex;justify-content:space-between;padding:0 2px;height:34px;overflow:hidden;}
   .bulb{width:11px;height:11px;border-radius:50%;margin-top:14px;position:relative;flex:none;animation:tw 1.6s ease-in-out infinite alternate;}
   .bulb::before{content:"";position:absolute;left:50%;top:-14px;width:2px;height:14px;background:rgba(255,255,255,.35);transform:translateX(-50%);}
@@ -120,9 +123,10 @@
   .layout.no-wheel{grid-template-columns:minmax(0,720px);justify-content:center;}
   #modalBackdrop{display:none;position:fixed;inset:0;background:rgba(25,25,25,.62);backdrop-filter:blur(3px);z-index:55;}
   #modalBackdrop.show{display:block;}
+  /* 置中點下移 safe-top/2、高度扣 safe-top：滿高時頂緣仍在狀態列下方 8px */
   #controlPanel.as-modal{position:fixed;z-index:60;left:50%;
-    top:calc(var(--vvtop,0px) + var(--vvh,100dvh)/2);transform:translate(-50%,-50%);
-    width:min(580px,94vw);max-height:min(90dvh,calc(var(--vvh,100dvh) - 16px));
+    top:calc(var(--vvtop,0px) + var(--vvh,100dvh)/2 + var(--safe-top)/2);transform:translate(-50%,-50%);
+    width:min(580px,94vw);max-height:min(calc(90dvh - var(--safe-top)),calc(var(--vvh,100dvh) - 16px - var(--safe-top)));
     overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
     box-shadow:0 2px 6px rgba(0,0,0,.22),0 16px 40px rgba(0,0,0,.42);animation:modalPop .25s;}
   body.kb-open #controlPanel.as-modal{width:min(580px,97vw);}
@@ -314,7 +318,7 @@
   #tvView{position:relative;z-index:2;min-height:100dvh;display:flex;}
   #tvView[hidden]{display:none;}
   .tv-shell{flex:1;display:flex;flex-direction:column;gap:14px;
-    width:min(100vw,177.78dvh);margin:0 auto;padding:2.2dvh 2.4vw;}
+    width:min(100vw,177.78dvh);margin:0 auto;padding:calc(2.2dvh + var(--safe-top)) 2.4vw 2.2dvh;}
   #tvContent{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0;}
   .tv-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;}
   .tv-title{font-family:var(--font-heading);font-weight:900;letter-spacing:-.02em;font-size:clamp(28px,4.6vw,64px);line-height:1.1;color:var(--primary);}
@@ -438,14 +442,14 @@
 
   /* 切換器 UI：固定頂欄右上，手機 44px 觸控目標；電視觀戰隱藏 */
   .style-switcher{position:fixed;z-index:65;
-    top:max(10px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));}
+    top:calc(10px + var(--safe-top));right:max(12px,env(safe-area-inset-right,0px));}
   body.tv-mode .style-switcher{display:none;}
   .style-toggle-btn{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
     display:grid;place-items:center;border-radius:var(--radius-icon);
     background:var(--st-panel,#202020);color:var(--st-accent,#9b8cf0);
     border:1px solid var(--st-line,#37352f);box-shadow:var(--st-shadow,0 2px 8px rgba(0,0,0,.25));}
   .style-menu{position:absolute;top:calc(100% + 8px);right:0;width:216px;max-width:calc(100vw - 24px);
-    max-height:calc(100dvh - 80px);overflow-y:auto;padding:8px;
+    max-height:calc(100dvh - 80px - var(--safe-top));overflow-y:auto;padding:8px;
     background:var(--st-panel,#202020);color:var(--st-text,#e8e6e3);
     border:1px solid var(--st-line,#37352f);border-radius:var(--radius-lg);
     box-shadow:0 18px 44px rgba(0,0,0,.30);}
@@ -588,7 +592,7 @@
     box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer;}
   #miniFab:active{transform:scale(.94);}
   #miniOverlay{position:fixed;inset:0;z-index:80;background:rgba(20,20,20,.72);
-    backdrop-filter:blur(4px);overflow-y:auto;padding:16px 12px calc(24px + env(safe-area-inset-bottom));}
+    backdrop-filter:blur(4px);overflow-y:auto;padding:calc(16px + var(--safe-top)) 12px calc(24px + env(safe-area-inset-bottom));}
   .mini-overlay-inner{max-width:640px;margin:0 auto;display:grid;gap:12px;}
   .mini-overlay-bar{display:flex;gap:8px;justify-content:flex-end;margin-right:64px;flex-wrap:wrap;}
   #miniCastBtn.cast-on{background:var(--primary,#d7263d);color:#fff;}
@@ -617,7 +621,7 @@
     aspect-ratio:1;margin:0 auto;display:block;background:#fff;border-radius:12px;}
   body.kb-open .draw-canvas{width:min(210px,58vw);}
   /* 一螢幕高度：面板內部捲動、內容緊湊 */
-  #controlPanel.as-modal{max-height:calc(var(--vvh,100dvh) - 16px);overflow-y:auto;}
+  #controlPanel.as-modal{max-height:calc(var(--vvh,100dvh) - 16px - var(--safe-top));overflow-y:auto;}
   .battle-list{max-height:32dvh;overflow-y:auto;}
   .qbank{max-height:34dvh;}
   @media (max-height:700px){
@@ -647,8 +651,8 @@
   .reaction-pad.pressed{background:linear-gradient(180deg,#f2b33d,#c47f12);color:#1a1207;}
 
   /* 鍵盤懸浮：面板不被擠壓，固定滿高，鍵盤蓋在下方 */
-  body.kb-open #controlPanel.as-modal{top:8px;transform:translateX(-50%);
-    max-height:calc(100dvh - 16px);height:calc(100dvh - 16px);}
+  body.kb-open #controlPanel.as-modal{top:calc(8px + var(--safe-top));transform:translateX(-50%);
+    max-height:calc(100dvh - 16px - var(--safe-top));height:calc(100dvh - 16px - var(--safe-top));}
   body.kb-open #drawCanvas{width:min(100%,260px,36dvh);}
   @media (max-height:740px){
     #drawCanvas{width:min(100%,280px,40dvh);}
@@ -661,11 +665,11 @@
   .submit-chip.last{background:var(--gold,#f5c542);color:#1a1207;}
   /* 連點頁固定高度不捲動 */
   #controlPanel.as-modal:has(#tapPad),#controlPanel.as-modal:has(#tapStart){
-    overflow:hidden;height:min(92dvh,calc(var(--vvh,100dvh) - 16px));}
+    overflow:hidden;height:min(calc(92dvh - var(--safe-top)),calc(var(--vvh,100dvh) - 16px - var(--safe-top)));}
   /* 鍵盤開啟：面板貼齊可視區（鍵盤上方），內容內部捲動不抽動 */
   body.kb-open #controlPanel.as-modal{
-    top:calc(var(--vvtop,0px) + 4px);transform:translateX(-50%);
-    height:calc(var(--vvh,100dvh) - 8px);max-height:calc(var(--vvh,100dvh) - 8px);}
+    top:calc(var(--vvtop,0px) + 4px + var(--safe-top));transform:translateX(-50%);
+    height:calc(var(--vvh,100dvh) - 8px - var(--safe-top));max-height:calc(var(--vvh,100dvh) - 8px - var(--safe-top));}
   body.kb-open #drawCanvas{width:min(72vw,240px);height:min(72vw,240px);}
   #drawCanvas{height:auto;max-height:44dvh;}
 
