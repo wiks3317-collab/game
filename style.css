@@ -700,3 +700,38 @@ body,button,input,select,textarea{font-family:"Noto Sans TC","PingFang TC","Micr
 html[data-style] button:not(.pcard):not(.mtile):not(.dark-cell):not(#miniFab):not(.pwa-reload-btn):not(.theme-fab):not(.theme-swatch):not(.style-swatch):not(.theme-item):not(.sw){border-radius:var(--radius-btn);border-width:1px;min-height:44px}
 html[data-style] input:not([type=hidden]):not([type=checkbox]):not([type=radio]),html[data-style] select,html[data-style] textarea{border-radius:var(--radius-input);border-width:1px;min-height:44px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* ===== 頂部安全區覆蓋（2027-01-01）：主頁無 sticky 頂欄，捲動內容原本會
+   穿進狀態列區。加一條 fixed 頂條（高＝safe-top、背景比照 body 頂部光暈、
+   不透明）蓋住捲動內容；桌面 safe-top=0 高度為 0 不受影響。
+   z-index 45：高於 .wrap(2)，低於 modal(55/60)、風格切換(65)、小遊戲(70/80)。 */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-top);
+  z-index:45;pointer-events:none;
+  background:
+    linear-gradient(180deg,rgba(25,25,25,.20),rgba(25,25,25,.20)),
+    radial-gradient(1100px 520px at 50% -120px,var(--glow1) 0%,transparent 60%),
+    linear-gradient(180deg,var(--bg) 0%,var(--bg) 100%);}
+:root[data-theme=light] body::before{
+  background:
+    radial-gradient(1100px 520px at 50% -120px,color-mix(in srgb,var(--glow1) 26%,transparent) 0%,transparent 60%),
+    linear-gradient(180deg,var(--st-bg) 0%,var(--st-bg) 100%);}
+:root[data-style=tech] body::before{
+  background:
+    linear-gradient(rgba(130,143,255,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(130,143,255,.045) 1px,transparent 1px),
+    radial-gradient(1100px 520px at 50% -120px,color-mix(in srgb,var(--glow1) 55%,transparent) 0%,transparent 60%),
+    linear-gradient(180deg,var(--bg) 0%,var(--bg) 100%);
+  background-size:36px 36px,36px 36px,auto,auto;}
+/* 小遊戲全螢幕 overlay：頂列改 sticky 貼齊最頂，padding-top 含 safe-top、
+   背景不透明，捲動內容從頂列下方通過、不穿出到狀態列區；
+   容器 padding-top 不再留給頂列上方。右側 padding 保留避開風格按鈕的間距。 */
+#miniOverlay{padding:0 12px calc(24px + env(safe-area-inset-bottom));}
+.mini-overlay-inner{display:block;}
+.mini-overlay-inner>*{margin-bottom:12px;}
+.mini-overlay-bar{position:sticky;top:0;z-index:2;margin:0 -12px 12px;
+  padding:calc(12px + var(--safe-top)) 76px 12px 12px;
+  background:rgba(20,20,20,.94);backdrop-filter:blur(4px);}
+/* overlay/backdrop 在 .wrap(z-index:2) 內，頂條會蓋住它們的頂部；
+   開啟時隱藏頂條，改由 overlay 頂列／backdrop 自己的背景延伸到最頂。 */
+body:has(#miniOverlay:not([hidden]))::before,
+body:has(#modalBackdrop.show)::before{display:none;}
